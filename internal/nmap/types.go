@@ -150,8 +150,8 @@ func (h *Host) macs() []string {
 	return out
 }
 
-// names returns the host's names, fullest first, deduplicated by case and
-// without IP addresses or blank names.
+// names returns the host's names, dotted names first, deduplicated by case
+// and without IP addresses or blank names.
 func (h *Host) names() []string {
 	var all []string
 	seen := map[string]bool{}
@@ -245,20 +245,23 @@ func (h *Host) linkable() bool {
 	return h.HostnameValue() != "" || h.PrimaryIP() != ""
 }
 
-// hostType maps the unambiguous nmap OS class types to the shared host type.
+// hostType maps the unambiguous nmap OS class types to the shared host type,
+// using the same best fingerprint the OS component comes from.
 func (h *Host) hostType() string {
-	for _, m := range h.OSMatches {
-		for _, c := range m.Classes {
-			switch strings.ToLower(strings.TrimSpace(c.Type)) {
-			case "router", "switch", "firewall", "wap":
-				return "network-device"
-			case "printer":
-				return "printer"
-			case "phone":
-				return "mobile"
-			case "embedded":
-				return "embedded"
-			}
+	m := h.osMatch()
+	if m == nil {
+		return ""
+	}
+	for _, c := range m.Classes {
+		switch strings.ToLower(strings.TrimSpace(c.Type)) {
+		case "router", "switch", "firewall", "wap":
+			return "network-device"
+		case "printer":
+			return "printer"
+		case "phone":
+			return "mobile"
+		case "embedded":
+			return "embedded"
 		}
 	}
 	return ""
