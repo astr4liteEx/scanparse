@@ -56,9 +56,12 @@ done
 
 need_jq
 prog="$LIB"' foreach lines("'"$NAME"'"; .rec | select(.kind == "nessus-host" or .kind == "nessus-result")
-    | .host | host_label | select(. != "")) as $h
-  ({seen: {}}; if .seen[$h] then .emit = false else .seen[$h] = true | .emit = true end;
-   select(.emit) | {kind: "scope", host: $h} | tojson)'
+    | .host | host_label | select(. != "") | {host: .}) as $event
+  ({seen: {}}; .emit = null
+   | if ($event | type) == "string" then .emit = $event
+     elif .seen[$event.host] then .
+     else .seen[$event.host] = true | .emit = ({kind: "scope", host: $event.host} | tojson) end;
+   .emit // empty)'
 run() { jq -nrR -L "$DIR" "$prog"; }
 if ((${#files[@]})); then
 	"${NESSIE_BIN:-nessie}" hosts -- "${files[@]}" | run

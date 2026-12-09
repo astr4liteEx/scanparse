@@ -6,18 +6,20 @@
 
 # lines($name; f): f runs on {raw, rec, line} for each JSON object on the
 # input and emits the lines to print. Blank lines are skipped; any other
-# line is reported on stderr as "<name>: -:<line>: not a JSON object", and
-# the run exits 1 once the input is read.
+# line is reported on stderr as "<name>: -:<line>: not a JSON object".
+# Error records bypass f and follow all its output; then the run exits 1.
 def lines($name; f):
-  foreach ((inputs | {raw: ., line: input_line_number}), {end: true}) as $in ({bad: 0};
+  foreach ((inputs | {raw: ., line: input_line_number}), {end: true}) as $in ({problems: []};
     .emit = null | .msg = null
     | if $in.end then .end = true
       elif ($in.raw | test("^\\s*$")) then .
       else (try ($in.raw | fromjson) catch null) as $rec
         | if ($rec | type) == "object" then .emit = ($in + {rec: $rec})
-          else .bad += 1 | .msg = "\($name): -:\($in.line): not a JSON object\n" end
+          else .problems += [{kind: "problem", path: "-", line: $in.line, rule: "input",
+                              level: "error", message: "not a JSON object", command: $name}]
+               | .msg = "\($name): -:\($in.line): not a JSON object\n" end
       end;
-    if .end then (if .bad > 0 then "" | halt_error(1) else empty end)
+    if .end then (.problems[] | tojson), (if (.problems | length) > 0 then "" | halt_error(1) else empty end)
     elif .msg then (.msg | stderr | empty)
     elif .emit then (.emit | f)
     else empty end

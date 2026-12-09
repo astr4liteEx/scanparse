@@ -60,14 +60,15 @@ need_jq
 project="$LIB"' lines("'"$NAME"'"; .rec | select(.kind == "nessus-result" and .port != 0)
   | {scan, host, port, protocol, svc_name, plugin_id} | tojson)'
 group='
-  to_entries
-  | group_by(.value | [.scan, .host, .port, .protocol])
-  | sort_by(.[0].key)
-  | .[] | map(.value) as $g | $g[0] as $f
-  | {kind: "nessus-service", schema_version: 1, scan: $f.scan, host: $f.host, port: $f.port, protocol: $f.protocol,
-     svc_name: (([$g[] | select(.plugin_id == 22964) | .svc_name] | first)
-       // ($g | map(.svc_name) | group_by(.) | sort_by([(.[0] | endswith("?")), -length]) | first | first)),
-     plugin_ids: ($g | map(.plugin_id) | unique)}'
+  ([.[] | select(.kind != "problem")] | to_entries
+   | group_by(.value | [.scan, .host, .port, .protocol])
+   | sort_by(.[0].key)
+   | .[] | map(.value) as $g | $g[0] as $f
+   | {kind: "nessus-service", schema_version: 1, scan: $f.scan, host: $f.host, port: $f.port, protocol: $f.protocol,
+      svc_name: (([$g[] | select(.plugin_id == 22964) | .svc_name] | first)
+        // ($g | map(.svc_name) | group_by(.) | sort_by([(.[0] | endswith("?")), -length]) | first | first)),
+      plugin_ids: ($g | map(.plugin_id) | unique)}),
+  (.[] | select(.kind == "problem"))'
 run() { jq -nrR -L "$DIR" "$project" | jq -sc "$group"; }
 if ((${#files[@]})); then
 	"${NESSIE_BIN:-nessie}" results -- "${files[@]}" | run

@@ -109,6 +109,60 @@ fn other_kinds_pass_through_byte_for_byte_and_bad_lines_are_reported() {
 }
 
 #[test]
+fn malformed_lines_are_reported_after_good_records_for_each_extension() {
+    if !have_jq() {
+        return;
+    }
+    let results = nessie(&["results", PRO10], b"").stdout;
+    let (first, rest) = results.split_once('\n').unwrap();
+    let input = format!("{first}\nnot json\n[1]\n{rest}");
+    let first_bad = 2;
+    for args in [vec!["filter"], vec!["search", "-i", "a"], vec!["scope"], vec!["services"]] {
+        let expected = nessie(&args, results.as_bytes());
+        assert_eq!(expected.code, 0, "{args:?}: {}", expected.stderr);
+        let r = nessie(&args, input.as_bytes());
+        assert_eq!(r.code, 1, "{args:?}: {}", r.stderr);
+        let records = common::lines(&r.stdout);
+        assert!(records.len() > 2, "{args:?}: {}", r.stdout);
+        let (good, problems) = records.split_at(records.len() - 2);
+        assert_eq!(good, common::lines(&expected.stdout), "{args:?}: {}", r.stdout);
+        for (i, p) in problems.iter().enumerate() {
+            assert_eq!(p["kind"], "problem", "{args:?}: {p}");
+            assert_eq!(p["command"], format!("nessie-{}", args[0]), "{args:?}: {p}");
+            assert_eq!(p["path"], "-", "{args:?}: {p}");
+            assert_eq!(p["line"], first_bad + i, "{args:?}: {p}");
+            assert_eq!(p["level"], "error", "{args:?}: {p}");
+            assert!(p["rule"].as_str().is_some_and(|s| !s.is_empty()), "{args:?}: {p}");
+            assert_eq!(p["message"], "not a JSON object", "{args:?}: {p}");
+        }
+        assert!(r.stderr.contains(&format!("nessie-{}: -:{first_bad}: not a JSON object", args[0])), "{}", r.stderr);
+        let only_errors = nessie(&args, b"not json\n[1]\n");
+        assert_eq!(only_errors.code, 1, "{args:?}: {}", only_errors.stderr);
+        let only_errors = common::lines(&only_errors.stdout);
+        assert_eq!(only_errors.len(), 2, "{args:?}");
+        assert!(only_errors.iter().all(|p| p["kind"] == "problem"), "{args:?}: {only_errors:?}");
+    }
+}
+
+#[test]
+fn filters_preserve_an_upstream_scan_error_without_claiming_it_as_their_own() {
+    if !have_jq() {
+        return;
+    }
+    let mut xml = std::fs::read(PRO10).unwrap();
+    xml.truncate(xml.len() - 40);
+    let source = nessie(&["results"], &xml);
+    assert_eq!(source.code, 1, "{}", source.stderr);
+    let problem = source.stdout.lines().last().unwrap();
+    assert_eq!(serde_json::from_str::<serde_json::Value>(problem).unwrap()["kind"], "problem");
+    for args in [vec!["filter"], vec!["search", "-i", "a"]] {
+        let r = nessie(&args, source.stdout.as_bytes());
+        assert_eq!(r.code, 0, "{args:?}: {}", r.stderr);
+        assert_eq!(r.stdout.lines().last(), Some(problem), "{args:?}: {}", r.stdout);
+    }
+}
+
+#[test]
 fn usage_errors_exit_2() {
     if !have_jq() {
         return;

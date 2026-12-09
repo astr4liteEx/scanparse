@@ -101,7 +101,7 @@ unzip -p export.zip scan.nessus | nessie scan
 
 **Flags.** `--output` adds each Result's `plugin_output` (on `results`, `items`, `merge` and `diff`). `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
 
-**Exit codes.** 0 when all went well; 1 when the input had problems, reported on stderr with file and line while nessie carries on with the next record or file; 2 for usage errors. `diff` exits 0 whatever changed: test its output with `jq -e`.
+**Exit codes.** 0 when all went well; 1 when the input had problems, reported on stderr with file and line while nessie carries on with the next record or file; 2 for usage errors. In JSON output, input errors also appear as error-level `problem` records after the good records. On a terminal they are reported on stderr. `diff` exits 0 whatever changed: test its output with `jq -e`.
 
 **Tables.** On a terminal, records show as tables sorted most severe first, with severities named and coloured, following `NO_COLOR` and `TERM=dumb`.
 

@@ -55,12 +55,27 @@ fn bad_record_lines_are_reported_after_later_grouped_output() {
         let r = run(&[verb], input.as_bytes());
         assert_eq!(r.code, 1, "{verb}: {}", r.stderr);
         let records = lines(&r.stdout);
+        assert!(records.len() >= 3, "{verb}: {}", r.stdout);
         let (good, problems) = records.split_at(records.len() - 2);
         assert!(!good.is_empty() && good.iter().all(|v| v["kind"] != "problem"), "{verb}: {}", r.stdout);
         assert_problem(&problems[0], "-", Some(2));
         assert_problem(&problems[1], "-", Some(3));
         assert!(r.stderr.contains("nessie: -:2:") && r.stderr.contains("nessie: -:3:"));
     }
+}
+
+#[test]
+fn a_broken_new_side_of_diff_reports_after_partial_results() {
+    let mut xml = std::fs::read("testdata/scans/pro-10.nessus").unwrap();
+    xml.truncate(xml.len() - 40);
+    let r = run(&["diff", "testdata/scans/retest-old.nessus", "-"], &xml);
+    assert_eq!(r.code, 1, "{}", r.stderr);
+    let records = lines(&r.stdout);
+    assert!(records.len() > 1, "{}", r.stdout);
+    assert!(records[..records.len() - 1].iter().all(|p| p["kind"] == "nessus-result"));
+    let p = records.last().unwrap();
+    assert_problem(p, "-", p["line"].as_u64());
+    assert!(p["line"].as_u64().is_some_and(|n| n > 0));
 }
 
 #[test]

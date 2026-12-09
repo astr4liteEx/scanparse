@@ -55,9 +55,9 @@ impl<'w> Diag<'w> {
         });
         if let Some(line) = loc.line {
             problem["line"] = line.into();
-        }
-        if let Some(column) = loc.column {
-            problem["column"] = column.into();
+            if let Some(column) = loc.column {
+                problem["column"] = column.into();
+            }
         }
         self.problems.push(problem);
     }
@@ -146,5 +146,24 @@ mod tests {
     fn warnings_alone_do_not_fail() {
         let (_, failed) = render(|d| d.warning(Loc::none(), "w"));
         assert!(!failed);
+    }
+
+    #[test]
+    fn errors_are_escaped_in_records_and_warnings_are_not_queued() {
+        let mut err = Vec::new();
+        let mut out = Vec::new();
+        let mut d = Diag::new(&mut err);
+        d.error(Loc { path: Some("a\"b"), line: Some(3), column: Some(7) }, "bad\n\"value\"");
+        d.warning(Loc::none(), "warning");
+        d.write_problems(&mut out).unwrap();
+        d.write_problems(&mut out).unwrap();
+        let records: Vec<Value> =
+            out.split(|b| *b == b'\n').filter(|l| !l.is_empty()).map(|l| serde_json::from_slice(l).unwrap()).collect();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0]["path"], "a\"b");
+        assert_eq!(records[0]["line"], 3);
+        assert_eq!(records[0]["column"], 7);
+        assert_eq!(records[0]["message"], "bad \"value\"");
+        assert_eq!(records[0]["command"], "nessie");
     }
 }
