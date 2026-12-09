@@ -11,6 +11,71 @@ import (
 // TestRustParityCommands compares the whole command line with the Rust
 // reference binary, set in NESSIE_RUST: every scan fixture through results,
 // hosts and scan, the flags, several inputs, stdin and a truncated scan.
+// TestRustParityStreams compares items, merge and diff with the Rust
+// reference binary, on scans and on the streams the Rust results verb emits.
+func TestRustParityStreams(t *testing.T) {
+	rust := os.Getenv("NESSIE_RUST")
+	if rust == "" {
+		t.Skip("set NESSIE_RUST to the Rust reference binary to compare outputs")
+	}
+	rust, err := filepath.Abs(rust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := func(args ...string) []byte {
+		t.Helper()
+		cmd := exec.Command(rust, args...)
+		cmd.Dir = root
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	pro := stream("results", "--output", "testdata/scans/pro-10.nessus")
+	old := stream("results", "--output", "testdata/scans/retest-old.nessus")
+	newer := stream("results", "--output", "testdata/scans/retest-new.nessus")
+
+	check := func(name string, stdin []byte, args ...string) {
+		t.Helper()
+		cmd := exec.Command(rust, args...)
+		cmd.Dir = root
+		cmd.Stdin = bytes.NewReader(stdin)
+		var wantOut, wantErr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &wantOut, &wantErr
+		err := cmd.Run()
+		wantCode := 0
+		if exit, ok := err.(*exec.ExitError); ok {
+			wantCode = exit.ExitCode()
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		got := runInvoke(t, stdin, args...)
+		if got.code != wantCode || got.stdout != wantOut.String() || got.stderr != wantErr.String() {
+			t.Errorf("%s differs from Rust\n--- got code=%d stderr=%q\n%s\n--- want code=%d stderr=%q\n%s",
+				name, got.code, got.stderr, tail(got.stdout), wantCode, wantErr.String(), tail(wantOut.String()))
+		}
+	}
+	check("items-stream", pro, "items")
+	check("items-stream-output", pro, "items", "--output")
+	check("merge-stream", pro, "merge")
+	check("diff-stream-old", old, "diff", "-", "testdata/scans/retest-new.nessus")
+	check("diff-stream-new", newer, "diff", "testdata/scans/retest-old.nessus", "-")
+	// Malformed lines are not compared: Go's JSON parser words its errors
+	// differently from serde_json (decisions/5.2.md); the ported unit tests
+	// check their prefix and line numbers.
+	check("items-pro", nil, "items", "testdata/scans/pro-10.nessus")
+	check("items-output-two", nil, "items", "--output", "testdata/scans/pro-10.nessus", "testdata/scans/pro-5.nessus")
+	check("items-min-severity", nil, "items", "--min-severity", "3", "testdata/scans/pro-10.nessus")
+	check("merge-retest", nil, "merge", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus")
+	check("diff-retest", nil, "diff", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus")
+	check("diff-output-retest", nil, "diff", "--output", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus")
+}
+
 func TestRustParityCommands(t *testing.T) {
 	rust := os.Getenv("NESSIE_RUST")
 	if rust == "" {
