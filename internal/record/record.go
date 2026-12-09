@@ -235,7 +235,14 @@ func appendProperties(dst []byte, props []nessus.Property) []byte {
 func AppendProblem(dst []byte, p diag.Problem) []byte {
 	dst = append(dst, `{"kind":"problem","path":`...)
 	dst = jsonl.AppendString(dst, p.Path)
-	dst = append(dst, `,"rule":"input","level":"error","message":`...)
+	level := p.Level
+	if level == "" {
+		level = "error"
+	}
+	dst = append(dst, `,"rule":"input","level":`...)
+	dst = jsonl.AppendString(dst, level)
+	dst = append(dst, `,"message":`...)
+
 	dst = jsonl.AppendString(dst, p.Message)
 	dst = append(dst, `,"command":"nessie"`...)
 	if p.Line != nil {

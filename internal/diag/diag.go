@@ -24,11 +24,13 @@ func Line(path string, line uint64) Loc { return Loc{Path: &path, Line: &line} }
 // None locates a message nowhere.
 func None() Loc { return Loc{} }
 
-// Problem is an error record to write after the good records.
+// Problem is a problem record to write after the good records. Level is
+// "error" when empty, so existing callers keep their meaning.
 type Problem struct {
 	Path    string
 	Line    *uint64
 	Column  *uint64
+	Level   string
 	Message string
 }
 
@@ -65,6 +67,27 @@ func (d *Diag) Error(loc Loc, msg string) {
 
 // Warning reports a warning without changing the exit code.
 func (d *Diag) Warning(loc Loc, msg string) { d.emit(loc, "warning: ", msg) }
+
+// WarningProblem reports a warning and queues its problem record, without
+// changing the exit code.
+func (d *Diag) WarningProblem(loc Loc, msg string) {
+	d.Warning(loc, msg)
+	msg = strings.ReplaceAll(msg, "\n", " ")
+	path := "."
+	if loc.Path != nil {
+		path = *loc.Path
+	}
+	p := Problem{Path: path, Level: "warning", Message: msg}
+	if loc.Line != nil {
+		line := *loc.Line
+		p.Line = &line
+		if loc.Column != nil {
+			column := *loc.Column
+			p.Column = &column
+		}
+	}
+	d.problems = append(d.problems, p)
+}
 
 // Failed reports whether any error has been reported.
 func (d *Diag) Failed() bool { return d.failed }

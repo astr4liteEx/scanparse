@@ -34,6 +34,9 @@ func newTool() *cli.Tool {
 		Format:  2, // NessusClientData_v2, rpt's format
 		SchemaVersions: map[string]int{
 			"observation":    1,
+			"host":           1,
+			"service":        1,
+			"component":      1,
 			"nessus-result":  1,
 			"nessus-item":    1,
 			"nessus-host":    1,
@@ -44,6 +47,7 @@ func newTool() *cli.Tool {
 			resultsCommand(),
 			hostsCommand(),
 			scanCommand(),
+			assetsCommand(),
 			itemsCommand(),
 			mergeCommand(),
 			diffCommand(),

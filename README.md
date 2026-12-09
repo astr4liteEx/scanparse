@@ -22,6 +22,7 @@ nessie turns a Nessus `.nessus` export into one JSON record per line, for jq and
 - **Streaming:** a 400 MB scan converts in seconds at flat memory. The Policy section, often most of the file, is skipped without being read into memory.
 - **Shared by default:** `results` emits scanner-neutral `observation` records for the rest of the chain. `--raw` keeps the lossless `nessus-result` stream, where every ReportItem element stays in `elements` and plugin output is opt-in with `--output`.
 - **Chainable:** JSON Lines, `--describe` for every verb, and exit codes that tell problems from usage errors. It doubles as an [rpt](https://github.com/astr4liteEx/rpt) plugin.
+- **Assets:** `assets` reads a scan's plugin output and emits shared `host`, `component` and `service` records, with a stable identity and order, for an inventory to import.
 - **Scan to scan:** `merge` de-duplicates scans of the same network, and `diff` marks each Result new, fixed, still present or on a Host that wasn't scanned.
 - **Extensible:** any `nessie-<verb>` on `PATH` runs as `nessie <verb>`. The starters (`services`, `filter`, `search`, `scope`) are bash and jq.
 
@@ -86,20 +87,21 @@ nessie <verb> [flags] [scan.nessus...]
 | `results` | scans | one `observation` per Result (`nessus-result` with `--raw`): the base stream |
 | `hosts` | scans | one `nessus-host` per ReportHost, every HostProperties tag and its Result counts |
 | `scan` | scans | one `nessus-scan` per file: names, server preferences, counts, Nessus and feed versions |
+| `assets` | scans | one `host`, then its `component` and `service` records: names, addresses, OS, hardware, software, ports; `--packages` adds Linux packages |
 | `items` | scans or results | observations grouped by scanner and `check_id` (`nessus-item` with `--raw`) |
 | `merge` | scans or results | observations de-duplicated across scans, the later scan winning (`nessus-result` with `--raw`) |
 | `diff <old> <new>` | scans or results | each observation marked `new`, `present` (with what `changed`), `fixed` or `host-missing`; `--raw` marks lossless Results |
 | `help [verb]` | | the built-ins and the extensions on `PATH` |
 | `version` | | nessie's version and its record schema versions |
 
-Inputs are files, or stdin when none are named (`-` names it once). A scan and a JSON Lines stream are told apart by their first byte, so `items`, `merge` and `diff` take either; a stream may mix `observation` and `nessus-result` records. There is no decompression: pipe it in.
+Inputs are files, or stdin when none are named (`-` names it once). A scan and a JSON Lines stream are told apart by their first byte, so `items`, `merge` and `diff` take either; a stream may mix `observation` and `nessus-result` records. `results`, `hosts`, `scan` and `assets` read the scan itself. There is no decompression: pipe it in.
 
 ```sh
 zcat scan.nessus.gz | nessie results
 unzip -p export.zip scan.nessus | nessie scan
 ```
 
-**Flags.** `--raw` reads and writes the lossless scanner kinds instead of observations. `--output` adds each Result's `plugin_output`, or an observation's `evidence`. `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
+**Flags.** `--raw` reads and writes the lossless scanner kinds instead of observations. `--output` adds each Result's `plugin_output`, or an observation's `evidence`. `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. `assets --packages` adds each host's distribution packages as software components. `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
 
 **Exit codes.** 0 when all went well; 1 when the input had problems, reported on stderr with file and line while nessie carries on with the next record or file; 2 for usage errors. Input errors also appear as error-level `problem` records after the good records. `diff` exits 0 whatever changed: test its output with `jq -e`.
 
@@ -138,6 +140,7 @@ Every record has `kind` and `schema_version`. The shared kinds are defined in ch
 - `severity` is Nessus's own number, 0 to 4: info, low, medium, high and critical. Tables show the names; records keep the number, so `jq 'select(.severity >= 3)'` means high and above.
 - `elements` holds every child element of the ReportItem as a list of strings: repeated elements (`cve`, `bid`, `xref`) collect, and `cpe` and `see_also` split on newlines.
 - `host.fqdn` and `host.ip` come from the `host-fqdn` and `host-ip` tags, when present.
+- `assets` maps the scan onto chainkit's shared kinds: `hostname` is the fullest name (FQDN, then name, then properties), `ips` the scanned address, and every `component` and `service` links back by `hostname` and `ip`. Components keep the scanner's OS wording, hardware make and model, installed software and package lists; claims stay in the `results` observations. The same address scanned under several names is one host with aliases; a name at two addresses in one scan is an error; contradictory hardware, OS names or service names are kept as the first value with a warning problem.
 - `merge` and `diff` match Hosts on fqdn, then ip, then name, and Results on Host, `plugin_id`, `port` and `protocol`.
 - An Item whose line would pass 16 MiB (a big inventory plugin with `--output`) is split into parts, each with `part: {index, count}`; merge them by `plugin_id`. To avoid parts altogether, stay with `results --output`, where each line is one Result.
 
