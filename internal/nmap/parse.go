@@ -127,8 +127,11 @@ func (p *parser) document() error {
 func (p *parser) directive(t xml.Directive) error {
 	content := strings.TrimSpace(string(t))
 	upper := strings.ToUpper(content)
-	if strings.Contains(upper, "ENTITY") || strings.Contains(content, "[") {
+	if strings.Contains(upper, "ENTITY") {
 		return p.fail(p.line(), "refusing an ENTITY declaration (a DTD in a scan is never needed)")
+	}
+	if strings.Contains(content, "[") {
+		return p.fail(p.line(), "refusing a DOCTYPE (a DTD in a scan is never needed)")
 	}
 	fields := strings.Fields(content)
 	if len(fields) == 2 && fields[0] == "DOCTYPE" && fields[1] == rootElement {

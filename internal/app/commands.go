@@ -21,7 +21,8 @@ import (
 // scanner (nessus or nmap); an unknown XML root keeps the Nessus error path.
 type source func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag)
 
-// resultsCommand is `nessie results`: one nessus-result per ReportItem.
+// resultsCommand is `nessie results`: one observation per Nessus Result or
+// nmap NSE script, or one lossless nessus-result per ReportItem with --raw.
 func resultsCommand() *cobra.Command {
 	var output bool
 	var raw bool
