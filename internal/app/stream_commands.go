@@ -32,6 +32,7 @@ func itemsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			opts.Raw = raw
 			if plain && raw {
 				return cli.Usagef("items: --plain cannot be used with --raw: an Item groups many targets")
 			}
@@ -70,6 +71,7 @@ func mergeCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			opts.Raw = raw
 			v := verbs.NewMerge(opts, raw)
 			m, err := newMixedRun(cmd, "merge", plain, profileResults)
 			if err != nil {
@@ -106,6 +108,7 @@ func diffCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			opts.Raw = raw
 			if len(args) != 2 {
 				return cli.Usagef("diff: give two inputs: <old> <new>")
 			}

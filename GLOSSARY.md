@@ -1,12 +1,20 @@
 # nessie
 
-nessie reads Nessus scans and emits what is in them as records, for other tools to chain on. It knows nothing about the tools downstream.
+nessie reads Nessus and nmap scans and emits what is in them as records, for other tools to chain on. It knows nothing about the tools downstream.
 
 ## Scans
 
 **Scan**:
-One Nessus scan's output, as a `.nessus` file.
+One scanner's output: a Nessus `.nessus` file, or an nmap XML export. The scanner is detected from the XML root.
 _Avoid_: report (that is rpt's), export
+
+**Nmap scan**:
+An nmap XML export, whose root is `nmaprun`. It is not a Nessus scan, and has no lossless `nessus-*` kinds.
+_Avoid_: .nmap file (the extension varies), port scan
+
+**NSE script**:
+One nmap Scripting Engine check, a `<script>` in the XML. It becomes one shared observation, keyed by the script id.
+_Avoid_: plugin (that is Nessus's), check (alone)
 
 **Nessus plugin**:
 One of Nessus's checks, identified by its Nessus plugin ID. Always written in full: the bare word "plugin" means an rpt plugin.
@@ -17,7 +25,7 @@ A Nessus plugin's stable number, the key every tool downstream matches on. The p
 _Avoid_: plugin name (as a key), check ID
 
 **Result**:
-One Nessus plugin's output for one host and port, a `ReportItem` in the scan.
+One Nessus plugin's output for one host and port, a `ReportItem` in the scan. An nmap NSE script is the analogous input, but is called a script, not a Result.
 _Avoid_: finding (that is rpt's), vuln, issue, report item
 
 **Item**:
@@ -29,11 +37,11 @@ How a Result in a retest compares with the earlier scan: new, fixed, present, or
 _Avoid_: status, delta
 
 **Host**:
-One scanned machine, a `ReportHost` in the scan, known by its FQDN, IP or the name Nessus gave it.
+One scanned machine, a `ReportHost` in a Nessus scan or a `<host>` in an nmap scan, known by its FQDN, IP or the name the scanner gave it. Both become the shared `host` kind.
 _Avoid_: asset, target (that is rpt's), scope row
 
 **Service**:
-One Host, port and protocol where the scan reported something, whatever Nessus plugin found it.
+One Host, port and protocol where the scan reported something, whatever scanner or plug-in found it.
 _Avoid_: port, endpoint (alone), listener
 
 ## nessie

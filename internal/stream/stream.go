@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"strconv"
+	"strings"
 
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/astr4liteEx/nessie/internal/input"
 	"github.com/astr4liteEx/nessie/internal/jsonobj"
 	"github.com/astr4liteEx/nessie/internal/nessus"
+	"github.com/astr4liteEx/nessie/internal/nmap"
 	"github.com/astr4liteEx/nessie/internal/record"
 	"github.com/astr4liteEx/nessie/internal/shared"
 )
@@ -439,10 +442,12 @@ type Event struct {
 	Raw    []byte
 }
 
-// Options says what to keep while reading.
+// Options says what to keep while reading. Raw asks for the scanner's own
+// lossless kind; only Nessus has one.
 type Options struct {
 	Output      bool
 	MinSeverity *uint8
+	Raw         bool
 }
 
 // Read reads one input already sniffed as format, calling on for each event;
@@ -450,6 +455,13 @@ type Options struct {
 func Read(name string, src *bufio.Reader, format input.Format, opts Options, d *diag.Diag, on func(Event) bool) bool {
 	switch format.Kind {
 	case input.XML:
+		if format.Scanner == input.ScannerNmap {
+			if opts.Raw {
+				d.Error(diag.Path(name), "nmap scans have no lossless record kind; --raw is for Nessus scans")
+				return false
+			}
+			return readNmap(name, src, opts, d, on)
+		}
 		v := &xmlVisitor{file: name, host: jsonobj.Null{}, on: on}
 		return nessus.Parse(src, name, nessus.Options{Output: opts.Output, MinSeverity: opts.MinSeverity}, v, d)
 	case input.JSONL:
@@ -517,6 +529,50 @@ func hostValue(h *nessus.Host) *jsonobj.Object {
 	}
 	if fqdn := h.FQDN(); fqdn != nil {
 		o.Set("fqdn", jsonobj.Str(*fqdn))
+	}
+	return o
+}
+
+// readNmap reads an nmap XML scan into the same events as a Nessus scan:
+// a Host before its scripts, then one ResultEvent per NSE script. nmap has
+// no lossless record, so raw was refused above.
+func readNmap(name string, src *bufio.Reader, opts Options, d *diag.Diag, on func(Event) bool) bool {
+	return nmap.Parse(src, name, d, func(h *nmap.Host) bool {
+		if !on(Event{Kind: HostEvent, Host: nmapHostValue(h)}) {
+			return false
+		}
+		for _, o := range h.Observations(name, opts.Output) {
+			res := ObservationResult(o, name)
+			if opts.MinSeverity != nil && res.Severity() < *opts.MinSeverity {
+				continue
+			}
+			if !on(Event{Kind: ResultEvent, Result: res}) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// ObservationResult makes a stream Result from a scanner-neutral observation
+// that did not come from a JSON line. Its raw member is against the lossless
+// rules, so raw readers must refuse the input first.
+func ObservationResult(o *ckrecord.Observation, path string) *Result {
+	o.Kind = KindObservation
+	o.SchemaVersion = 1
+	return &Result{Kind: KindObservation, obs: o, Path: path}
+}
+
+// nmapHostValue is the Host identity a nmap observation targets, in the
+// lossless host shape matching uses.
+func nmapHostValue(h *nmap.Host) *jsonobj.Object {
+	name := h.BestName()
+	o := jsonobj.Of(jsonobj.Member{Key: "name", Value: jsonobj.Str(name)})
+	if ip := h.PrimaryIP(); ip != "" {
+		o.Set("ip", jsonobj.Str(ip))
+	}
+	if name != "" && net.ParseIP(name) == nil && strings.Contains(name, ".") {
+		o.Set("fqdn", jsonobj.Str(name))
 	}
 	return o
 }

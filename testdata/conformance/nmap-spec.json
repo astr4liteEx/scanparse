@@ -1,0 +1,25 @@
+{
+  "sources": [
+    {
+      "name": "results nmap",
+      "args": ["results", "$WORK/scan.nmap"],
+      "file": "scan.nmap",
+      "stdin": "../scans/nmap-basic.xml",
+      "truncate": 1200
+    },
+    {
+      "name": "assets nmap",
+      "args": ["assets", "$WORK/scan.nmap"],
+      "file": "scan.nmap",
+      "stdin": "../scans/nmap-basic.xml",
+      "truncate": 1200
+    },
+    {
+      "name": "items nmap",
+      "args": ["items", "$WORK/scan.nmap"],
+      "file": "scan.nmap",
+      "stdin": "../scans/nmap-basic.xml",
+      "truncate": 1200
+    }
+  ]
+}

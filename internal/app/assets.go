@@ -10,6 +10,7 @@ import (
 
 	"github.com/astr4liteEx/nessie/internal/assets"
 	"github.com/astr4liteEx/nessie/internal/diag"
+	"github.com/astr4liteEx/nessie/internal/input"
 	"github.com/astr4liteEx/nessie/internal/nessus"
 )
 
@@ -20,12 +21,19 @@ func assetsCommand() *cobra.Command {
 	var packages bool
 	var plain bool
 	cmd := &cobra.Command{
-		Use:         "assets [<scan.nessus>...]",
+		Use:         "assets [<scan>...]",
 		Short:       "Emit host, component and service records for every Host",
-		Example:     "nessie assets [--packages] [--plain] <scan.nessus>... | -",
+		Example:     "nessie assets [--packages] [--plain] <scan>... | -",
 		Annotations: assetAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
+			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag) {
+				if scanner == input.ScannerNmap {
+					if packages {
+						d.Warning(diag.Path(path), "nmap has no package lists; --packages has no effect")
+					}
+					writeNmapAssets(w, path, src, d)
+					return
+				}
 				writeAssets(w, path, src, packages, d)
 			})
 		},
@@ -37,7 +45,7 @@ func assetsCommand() *cobra.Command {
 
 func assetAnnotations() map[string]string {
 	return map[string]string{
-		cli.InputAnnotation:  "xml/nessus",
+		cli.InputAnnotation:  "xml/scan",
 		cli.OutputAnnotation: "records",
 		cli.RolesAnnotation:  ckrecord.RoleSource,
 		cli.EmitsAnnotation:  "host,component,service",

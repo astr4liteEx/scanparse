@@ -56,11 +56,13 @@ const (
 	Other
 )
 
-// Format is a sniffed input: its kind, and for Other the first byte, for the
-// message.
+// Format is a sniffed input: its kind, for XML its root element and scanner,
+// and for Other the first byte, for the message.
 type Format struct {
-	Kind  Kind
-	First byte
+	Kind    Kind
+	First   byte
+	Root    string
+	Scanner Scanner
 }
 
 // Sniff looks at the first non-whitespace byte, consuming a UTF-8 BOM and
@@ -99,7 +101,11 @@ func Sniff(r *bufio.Reader) (Format, error) {
 		}
 		switch b[0] {
 		case '<':
-			return Format{Kind: XML}, nil
+			root, err := xmlRoot(r)
+			if err != nil {
+				return Format{}, err
+			}
+			return Format{Kind: XML, Root: root, Scanner: scannerOf(root)}, nil
 		case '{':
 			return Format{Kind: JSONL}, nil
 		default:

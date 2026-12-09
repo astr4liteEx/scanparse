@@ -76,10 +76,21 @@ func newTool() *cli.Tool {
 	}
 }
 
-// sourceAnnotations are the pipeline metadata a source command advertises.
+// sourceAnnotations are the pipeline metadata a Nessus-only source command
+// advertises.
 func sourceAnnotations() map[string]string {
 	return map[string]string{
 		cli.InputAnnotation:  "xml/nessus",
+		cli.OutputAnnotation: "records",
+		cli.RolesAnnotation:  record.RoleSource,
+	}
+}
+
+// scanSourceAnnotations are the metadata for a command that detects the
+// scanner from the XML root: xml/scan is the scanner-neutral format name.
+func scanSourceAnnotations() map[string]string {
+	return map[string]string{
+		cli.InputAnnotation:  "xml/scan",
 		cli.OutputAnnotation: "records",
 		cli.RolesAnnotation:  record.RoleSource,
 	}
