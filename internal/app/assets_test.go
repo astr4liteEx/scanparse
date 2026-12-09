@@ -49,6 +49,14 @@ func TestAssetsGolden(t *testing.T) {
 			if s.Port < 1 || s.Protocol != ckrecord.ProtocolTCP && s.Protocol != ckrecord.ProtocolUDP {
 				t.Errorf("line %d: service %+v", i+1, s)
 			}
+		case ckrecord.KindProblem:
+			var p ckrecord.Problem
+			if err := rec.Decode(&p, 1); err != nil {
+				t.Fatalf("line %d: %v", i+1, err)
+			}
+			if p.Level != ckrecord.Warning || !strings.Contains(p.Message, "cannot be identified") {
+				t.Errorf("line %d: problem %+v", i+1, p)
+			}
 		default:
 			t.Errorf("line %d: unexpected kind %q", i+1, rec.Kind)
 		}

@@ -548,8 +548,10 @@ func (h *host) finish() *Host {
 		rec.Type = record.HostType(device)
 	}
 	out := &Host{Record: rec, Seen: seen}
-	if rec := h.osRecord(hostname, ip, out.Record.ObservedAt); rec != nil {
-		out.Parts = append(out.Parts, rec)
+	if os := h.osRecord(hostname, ip, out.Record.ObservedAt); os != nil {
+		out.Parts = append(out.Parts, os)
+	} else if len(h.osNames) > 0 {
+		h.warnf("host %s reports an operating system that cannot be identified (%s); no OS component was emitted", h.label(), strings.Join(h.osNames, "; "))
 	}
 	if h.hardware != nil {
 		out.Parts = append(out.Parts, h.hardware.record(hostname, ip, out.Record.ObservedAt))

@@ -28,6 +28,6 @@
 {"kind":"component","type":"os","ip":"192.0.2.1","product":"Cisco IOS XE","version":"17.3.4","detected":"Cisco IOS XE 17.3.4","scanner":"nessus","observed_at":"2026-11-16T10:05:00Z","schema_version":1}
 {"kind":"service","ip":"192.0.2.1","port":161,"protocol":"udp","name":"snmp","scanner":"nessus","observed_at":"2026-11-16T10:05:00Z","schema_version":1}
 {"kind":"host","ips":["192.0.2.77"],"scanner":"nessus","observed_at":"2026-11-16T10:06:00Z","schema_version":1}
-{"kind":"component","type":"os","ip":"192.0.2.77","detected":"Linux Kernel 4.19; FreeBSD 13.1","candidates":["FreeBSD 13.1","Linux Kernel 4.19"],"confidence":59,"scanner":"nessus","observed_at":"2026-11-16T10:06:00Z","schema_version":1}
 {"kind":"component","type":"software","ip":"192.0.2.77","product":"nginx","cpe":"cpe:/a:nginx:nginx","path":"https://192.0.2.77/","port":443,"protocol":"tcp","scanner":"nessus","observed_at":"2026-11-16T10:06:00Z","schema_version":1}
 {"kind":"service","ip":"192.0.2.77","port":443,"protocol":"tcp","name":"www","scanner":"nessus","observed_at":"2026-11-16T10:06:00Z","schema_version":1}
+{"kind":"problem","path":"testdata/scans/assets.nessus","rule":"input","level":"warning","message":"host 192.0.2.77 reports an operating system that cannot be identified (Linux Kernel 4.19; FreeBSD 13.1); no OS component was emitted","command":"nessie"}

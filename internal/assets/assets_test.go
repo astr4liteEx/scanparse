@@ -68,12 +68,23 @@ func text(t *testing.T, records []record.Record) string {
 func TestExample(t *testing.T) {
 	c := parse(t, "../../testdata/scans/assets.nessus")
 	got := text(t, c.Records())
-	want, err := os.ReadFile("../../testdata/golden/assets.jsonl")
+	b, err := os.ReadFile("../../testdata/golden/assets.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != string(want) {
-		t.Errorf("assets differ\n--- got\n%s\n--- want\n%s", got, string(want))
+	var want, problems string
+	for _, line := range strings.SplitAfter(string(b), "\n") {
+		if strings.HasPrefix(line, `{"kind":"problem"`) {
+			problems += line
+			continue
+		}
+		want += line
+	}
+	if got != want {
+		t.Errorf("assets differ\n--- got\n%s\n--- want\n%s", got, want)
+	}
+	if !strings.Contains(problems, `"level":"warning"`) || !strings.Contains(problems, "cannot be identified") {
+		t.Errorf("the inconclusive OS was not warned about: %q", problems)
 	}
 }
 

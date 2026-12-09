@@ -186,7 +186,10 @@ func (h *host) osRecord(hostname, ip, observed string) *record.Component {
 			c.Build = h.windowsBuild
 		}
 	}
-	if c.Product == "" && len(c.Candidates) == 0 {
+	// The shared component kind needs at least one identity member. An
+	// inconclusive fingerprint has candidates but no product, so it cannot
+	// be a component; the caller warns rather than inventing a product.
+	if c.Product == "" {
 		return nil
 	}
 	rec := c.record(hostname, ip, observed)

@@ -49,10 +49,12 @@ func writeAssets(w io.Writer, path string, src io.Reader, packages bool, d *diag
 	// A broken-off scan still yields what was read: this is a source, and the
 	// problem record is what stops a writer downstream.
 	nessus.Parse(src, path, nessus.Options{Output: true}, v, d)
+	// Finishing the hosts discovers the rest of the contradictions.
+	records := c.Records()
 	for _, warning := range c.Warnings() {
 		d.WarningProblem(diag.Path(path), warning)
 	}
-	for _, rec := range c.Records() {
+	for _, rec := range records {
 		if err := ckrecord.Emit(w, rec); err != nil {
 			d.Error(diag.Path(path), "can't write: "+err.Error())
 			return
