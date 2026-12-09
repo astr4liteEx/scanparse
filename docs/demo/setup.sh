@@ -2,7 +2,7 @@
 # setup.sh rebuilds the scratch data the README demo tapes record against,
 # in /tmp/nessie-demo (wiped first, so each recording starts the same). Run
 # it from anywhere before each `vhs docs/demo/<name>.tape`. Nothing outside
-# /tmp/nessie-demo is touched. Needs cargo, python3 and jq.
+# /tmp/nessie-demo is touched. Needs Go, python3 and jq.
 #
 # The two scans are invented: documentation addresses (192.0.2.0/24),
 # example.test names and made-up output. last.nessus is an older scan of the
@@ -14,8 +14,7 @@ demo=/tmp/nessie-demo
 rm -rf "$demo"
 mkdir -p "$demo/bin"
 
-cargo build --release -q
-cp target/release/nessie "$demo/bin/"
+GOMAXPROCS=1 GOFLAGS=-p=1 go build -o "$demo/bin/nessie" ./cmd/nessie
 cp extensions/nessie-* extensions/nessie.jq "$demo/bin/"
 
 python3 -I - "$demo" <<'PY'

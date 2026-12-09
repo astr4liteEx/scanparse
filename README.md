@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/astr4liteEx/nessie/actions/workflows/ci.yml/badge.svg)](https://github.com/astr4liteEx/nessie/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Rust 1.99+](https://img.shields.io/badge/rust-1.99%2B-orange.svg)
+![Go 1.27+](https://img.shields.io/badge/go-1.27%2B-00ADD8.svg)
 ![Linux amd64 | arm64](https://img.shields.io/badge/platform-linux%20amd64%20%7C%20arm64-lightgrey.svg)
 
 [Features](#features) • [Install](#install) • [Quick start](#quick-start) • [Commands](#commands) • [Records](#records) • [Extensions](#extensions) • [Recipes](#recipes) • [Development](#development)
@@ -19,9 +19,9 @@ nessie turns a Nessus `.nessus` export into one JSON record per line, for jq and
 
 ## Features
 
-- **Streaming:** a 400 MB scan converts in about 3 s at flat memory (12 MB). The Policy section, often most of the file, is skipped without being read into memory.
+- **Streaming:** a 400 MB scan converts in seconds at flat memory. The Policy section, often most of the file, is skipped without being read into memory.
 - **Lossless:** every ReportItem element is kept in `elements`, plugin output is opt-in with `--output`, and records of other kinds pass through untouched.
-- **Chainable:** JSON Lines in a pipe, tables on a terminal, `--describe` for every verb, and exit codes that tell problems from usage errors. It doubles as an [rpt](https://github.com/astr4liteEx/rpt) plugin.
+- **Chainable:** JSON Lines, `--describe` for every verb, and exit codes that tell problems from usage errors. It doubles as an [rpt](https://github.com/astr4liteEx/rpt) plugin.
 - **Scan to scan:** `merge` de-duplicates scans of the same network, and `diff` marks each Result new, fixed, still present or on a Host that wasn't scanned.
 - **Extensible:** any `nessie-<verb>` on `PATH` runs as `nessie <verb>`. The starters (`services`, `filter`, `search`, `scope`) are bash and jq.
 
@@ -53,12 +53,12 @@ sh nessie_0.1.0_linux_amd64/install.sh    # into ~/.local/bin; --prefix DIR, --r
 
 `install.sh` only copies `bin/*`, so `cp nessie_0.1.0_linux_amd64/bin/* ~/.local/bin/` does the same. `schema/` holds the record schemas, for reference.
 
-### With cargo
+### With go install
 
-Requires Rust 1.99 or newer. This builds `nessie` only; the extensions are in [`extensions/`](extensions) and need `nessie.jq` beside them.
+Requires Go 1.27 or newer. This builds `nessie` only; the extensions are in [`extensions/`](extensions) and need `nessie.jq` beside them.
 
 ```sh
-cargo install --git https://github.com/astr4liteEx/nessie --tag v0.1.0 --locked
+go install github.com/astr4liteEx/nessie/cmd/nessie@v0.1.0
 ```
 
 ## Quick start
@@ -69,7 +69,8 @@ nessie items --min-severity medium scan.nessus    # medium and above, one row pe
 nessie results scan.nessus | jq -c 'select(.severity >= 3)' | nessie items
 ```
 
-On a terminal each command prints a table; piped, it prints JSON Lines. Add `--json` to get JSON on a terminal too.
+Each command writes JSON Lines. Terminal tables and `--plain` belong to the
+next step of the rebuild (5.5); `--json` already asks for JSON Lines.
 
 > [!TIP]
 > Most of a big scan is informational Results. `--min-severity low` drops them while reading, before anything else sees them.
@@ -88,7 +89,6 @@ nessie <verb> [flags] [scan.nessus...]
 | `items` | scans or results | one `nessus-item` per Nessus plugin, with each Host and its endpoints |
 | `merge` | scans or results | Results de-duplicated across scans, the later scan winning |
 | `diff <old> <new>` | scans or results | each Result marked `new`, `present` (with what `changed`), `fixed` or `host-missing` |
-| `table` | records | records as tables on a terminal; unchanged otherwise |
 | `help [verb]` | | the built-ins and the extensions on `PATH` |
 | `version` | | nessie's version and its record schema versions |
 
@@ -101,9 +101,7 @@ unzip -p export.zip scan.nessus | nessie scan
 
 **Flags.** `--output` adds each Result's `plugin_output` (on `results`, `items`, `merge` and `diff`). `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
 
-**Exit codes.** 0 when all went well; 1 when the input had problems, reported on stderr with file and line while nessie carries on with the next record or file; 2 for usage errors. In JSON output, input errors also appear as error-level `problem` records after the good records. On a terminal they are reported on stderr. `diff` exits 0 whatever changed: test its output with `jq -e`.
-
-**Tables.** On a terminal, records show as tables sorted most severe first, with severities named and coloured, following `NO_COLOR` and `TERM=dumb`.
+**Exit codes.** 0 when all went well; 1 when the input had problems, reported on stderr with file and line while nessie carries on with the next record or file; 2 for usage errors. Input errors also appear as error-level `problem` records after the good records. `diff` exits 0 whatever changed: test its output with `jq -e`.
 
 ### Comparing scans
 
@@ -151,7 +149,7 @@ xmllint --xpath 'string(//ReportItem[@pluginID="19506"]/plugin_output)' scan.nes
 
 ## Extensions
 
-`nessie <verb>` runs a built-in if there is one, otherwise the first `nessie-<verb>` on `PATH`, with the same arguments, stdin and stdout, and `NESSIE_BIN` set to nessie's own path. On a terminal, an extension whose `--describe` says `"output":"records"` is drawn as tables too. `nessie help` lists them all. The protocol is [rpt's](https://github.com/astr4liteEx/rpt/blob/main/docs/plugin-protocol.md).
+`nessie <verb>` runs a built-in if there is one, otherwise the first `nessie-<verb>` on `PATH`, with the same arguments, stdin and stdout, and `NESSIE_BIN` set to nessie's own path. `nessie help` lists them all. The protocol is [rpt's](https://github.com/astr4liteEx/rpt/blob/main/docs/plugin-protocol.md). Drawing record extensions as tables on a terminal follows in step 5.5.
 
 The starters take scans (read through `nessie results`) or a results stream:
 
@@ -205,11 +203,10 @@ nessie diff last.nessus this.nessus | jq -c 'select(.diff.state != "present" or 
 ## Development
 
 ```sh
-scripts/check.sh           # the gate, as CI runs it: fmt, clippy, tests, cargo audit, Go checks
+scripts/check.sh           # the gate, as CI runs it: gofmt, go vet and go test
 scripts/check.sh --perf    # then speed and memory on a ~400 MB synthetic scan
-UPDATE_GOLDEN=1 cargo test # rewrite testdata/golden; review the diff
-go build ./cmd/nessie     # the Go rewrite: results, hosts and scan on chainkit
-NESSIE_RUST=path/to/nessie go test ./...  # also compare the Go parser and command line with Rust live
+go build ./cmd/nessie
+NESSIE_RUST=path/to/nessie go test ./...  # also compare with the removed Rust reference live
 ```
 
 Test scans in `testdata/scans` are hand-written, with documentation addresses and `example.test` names; `scripts/gen-scan.py` makes large synthetic ones. `scripts/release.sh` builds the release archives on a `v` tag, and pushing the tag publishes them.

@@ -9,8 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # rustup reads rust-toolchain.toml, so the pinned toolchain installs itself.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       # The starter extension tests need jq 1.7 or later; ubuntu-latest has it.
       - run: jq --version
-      - run: cargo install cargo-audit --locked
       - run: scripts/check.sh

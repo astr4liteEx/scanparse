@@ -1,4 +1,4 @@
-// Package verbs holds the source verbs that read scans: the Rust code's
+// Package verbs holds the source verbs that read scans: the original code's
 // results, hosts and scan visitors, without the command-line layer. The app
 // package puts them on chainkit's commands.
 package verbs

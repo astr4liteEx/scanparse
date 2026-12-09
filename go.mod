@@ -1,5 +1,5 @@
-// The Go rewrite of nessie. Step 5.1 puts the parser's results, hosts and
-// scan verbs on chainkit's command layer; later steps add the rest.
+// nessie reads Nessus scans and emits JSON Lines records. The parser, verbs
+// and extensions run on chainkit's command and record packages.
 module github.com/astr4liteEx/nessie
 
 go 1.27.0

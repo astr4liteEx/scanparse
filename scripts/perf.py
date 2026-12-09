@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Speed and memory check on a large synthetic scan: scripts/check.sh --perf.
 
-Builds a release nessie, generates a ~400 MB scan with gen-scan.py (1850 Hosts) (Policy
+Builds nessie, generates a ~400 MB scan with gen-scan.py (1850 Hosts) (Policy
 at 60%, and an inventory Nessus plugin big enough that its Item splits),
 then checks:
   - results streams at flat memory (peak under 64 MB);
@@ -17,7 +17,7 @@ import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NESSIE = os.path.join(ROOT, "target", "release", "nessie")
+NESSIE = ""
 MAX_LINE = 16 * 1024 * 1024
 FLAT_MB = 64
 
@@ -36,9 +36,12 @@ def run(args, out):
 
 
 def main():
-    subprocess.run(["cargo", "build", "--release", "-q"], cwd=ROOT, check=True)
+    global NESSIE
     failed = False
     with tempfile.TemporaryDirectory(prefix="nessie-perf-") as tmp:
+        NESSIE = os.path.join(tmp, "nessie")
+        env = dict(os.environ, GOMAXPROCS="1", GOFLAGS="-p=1")
+        subprocess.run(["go", "build", "-o", NESSIE, "./cmd/nessie"], cwd=ROOT, check=True, env=env)
         scan = os.path.join(tmp, "big.nessus")
         with open(scan, "w") as f:
             subprocess.run(

@@ -1,5 +1,5 @@
 // Package app is nessie's command line on chainkit: the tool description and
-// the results, hosts and scan commands.
+// the source, grouping and comparison commands.
 package app
 
 import (
