@@ -42,15 +42,7 @@ def in_cidr($ip; $cidr):
   | ($ip | ipv4) as $i | ($net | ipv4) as $n
   | $i != null and $n != null and (($i / $size) | floor) == (($n / $size) | floor);
 
-# A Host matches a --host value: equal to its name, ip or fqdn (fqdn
-# ignoring case and a trailing dot), or for a CIDR, its ip inside it.
-def host_is($v):
-  if ($v | contains("/")) then in_cidr(.ip // .name; $v)
-  else .name == $v or .ip == $v
-    or (((.fqdn // "") | ascii_downcase | rtrimstr(".")) == ($v | ascii_downcase | rtrimstr(".")) and $v != "")
-  end;
-
-# A lossless nessus-result's shared view, enough for filter and search.
+# A lossless nessus-result's shared view, for filter.
 def nessus_observation:
   ({host: (.host.fqdn // .host.ip // .host.name // "")}
    + (if .host.ip then {ip: .host.ip} else {} end)
@@ -99,20 +91,6 @@ def matches_observation($c):
   and ($c.min_severity == null or (($r.severity | severity_rank) != null and ($r.severity | severity_rank) >= $c.min_severity))
   and ($c.max_severity == null or (($r.severity | severity_rank) != null and ($r.severity | severity_rank) <= $c.max_severity))
   and ($c.exploit_available | not or (($r.exploit_available // false)));
-
-# filter's test. $c holds the flags, each a list (OR within a list); the
-# flags given must all match (AND across flags).
-def matches($c):
-  . as $r
-  | ($c.plugin_id | length == 0 or any(.[]; . == $r.plugin_id))
-  and ($c.family | length == 0 or any(.[]; ascii_downcase == ($r.plugin_family | ascii_downcase)))
-  and ($c.host | length == 0 or any(.[]; . as $h | $r.host | host_is($h)))
-  and ($c.port | length == 0 or any(.[]; . == $r.port))
-  and ($c.protocol | length == 0 or any(.[]; ascii_downcase == $r.protocol))
-  and ($c.cve | length == 0 or any(.[] | ascii_upcase; . as $v | any(($r.elements.cve // [])[]; ascii_upcase == $v)))
-  and ($c.min_severity == null or $r.severity >= $c.min_severity)
-  and ($c.max_severity == null or $r.severity <= $c.max_severity)
-  and ($c.exploit_available | not or (($r.elements.exploit_available // [])[0] == "true"));
 
 # search's test: $re (Oniguruma, with $flags) against the members named in
 # $in, or by default plugin_name, every elements value and plugin_output.
