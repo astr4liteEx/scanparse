@@ -133,9 +133,13 @@ type lineSink struct {
 	table  *term.Output
 	buf    []byte
 	line   uint64
+	closed bool
 }
 
 func (s *lineSink) Write(p []byte) (int, error) {
+	if s.closed {
+		return len(p), nil
+	}
 	s.buf = append(s.buf, p...)
 	for {
 		i := bytes.IndexByte(s.buf, '\n')
@@ -145,6 +149,11 @@ func (s *lineSink) Write(p []byte) (int, error) {
 		line := s.buf[:i]
 		s.buf = s.buf[i+1:]
 		if err := s.send(line); err != nil {
+			if term.IsClosedPipe(err) {
+				s.closed = true
+				s.buf = nil
+				return len(p), nil
+			}
 			return 0, err
 		}
 	}
@@ -153,15 +162,23 @@ func (s *lineSink) Write(p []byte) (int, error) {
 
 // Flush sends a last line the writer did not end with a newline.
 func (s *lineSink) Flush() error {
-	if len(s.buf) == 0 {
+	if s.closed || len(s.buf) == 0 {
 		return nil
 	}
 	line := s.buf
 	s.buf = nil
-	return s.send(line)
+	err := s.send(line)
+	if term.IsClosedPipe(err) {
+		s.closed = true
+		return nil
+	}
+	return err
 }
 
 func (s *lineSink) send(line []byte) error {
+	if s.closed {
+		return nil
+	}
 	s.line++
 	if len(bytes.TrimSpace(line)) == 0 {
 		return nil
