@@ -24,7 +24,8 @@ Emits nessus-service records: each Host, port and protocol (port 0 aside)
 that any Result names, per scan, with the Nessus plugin IDs that fired
 there. svc_name is Service Detection's (22964) when it fired on the port,
 otherwise the most common one, a name ending in ? losing to one without.
-Other kinds of record are dropped. Malformed lines are reported.
+Problem records pass through unchanged; other kinds are dropped. Malformed
+lines are reported.
 
 Flags:
   -h, --help    Show this help
@@ -59,17 +60,20 @@ need_jq
 # them all in memory holds little.
 project="$LIB"' lines("'"$NAME"'"; .rec | select(.kind == "nessus-result" and .port != 0)
   | {scan, host, port, protocol, svc_name, plugin_id} | tojson)'
+# Keep problem lines raw while grouping services, then emit them after the groups.
 group='
-  ([.[] | select(.kind != "problem")] | to_entries
+  [inputs | . as $raw | fromjson
+    | if .kind == "problem" then {raw: $raw} else {rec: .} end] as $events
+  | ([$events[] | .rec // empty] | to_entries
    | group_by(.value | [.scan, .host, .port, .protocol])
    | sort_by(.[0].key)
    | .[] | map(.value) as $g | $g[0] as $f
    | {kind: "nessus-service", schema_version: 1, scan: $f.scan, host: $f.host, port: $f.port, protocol: $f.protocol,
       svc_name: (([$g[] | select(.plugin_id == 22964) | .svc_name] | first)
-        // ($g | map(.svc_name) | group_by(.) | sort_by([(.[0] | endswith("?")), -length]) | first | first)),
-      plugin_ids: ($g | map(.plugin_id) | unique)}),
-  (.[] | select(.kind == "problem"))'
-run() { jq -nrR -L "$DIR" "$project" | jq -sc "$group"; }
+         // ($g | map(.svc_name) | group_by(.) | sort_by([(.[0] | endswith("?")), -length]) | first | first)),
+      plugin_ids: ($g | map(.plugin_id) | unique)} | tojson),
+    ($events[] | .raw // empty)'
+run() { jq -nrR -L "$DIR" "$project" | jq -nrR "$group"; }
 if ((${#files[@]})); then
 	"${NESSIE_BIN:-nessie}" results -- "${files[@]}" | run
 else

@@ -5,9 +5,10 @@
 # and records nessie passes on must come out byte for byte.
 
 # lines($name; f): f runs on {raw, rec, line} for each JSON object on the
-# input and emits the lines to print. Blank lines are skipped; any other
-# line is reported on stderr as "<name>: -:<line>: not a JSON object".
-# Error records bypass f and follow all its output; then the run exits 1.
+# input except problem records, which pass through unchanged. Blank lines
+# are skipped; malformed lines are reported on stderr as
+# "<name>: -:<line>: not a JSON object". Their problem records follow all
+# other output; then the run exits 1.
 def lines($name; f):
   foreach ((inputs | {raw: ., line: input_line_number}), {end: true}) as $in ({problems: []};
     .emit = null | .msg = null
@@ -21,7 +22,7 @@ def lines($name; f):
       end;
     if .end then (.problems[] | tojson), (if (.problems | length) > 0 then "" | halt_error(1) else empty end)
     elif .msg then (.msg | stderr | empty)
-    elif .emit then (.emit | f)
+    elif .emit then (if .emit.rec.kind == "problem" then .emit.raw else (.emit | f) end)
     else empty end
   );
 

@@ -22,7 +22,8 @@ Usage: nessie scope [scan.nessus...]   (or nessus-host or nessus-result records 
 Each Host once, as {"kind":"scope","host": fqdn, else ip, else name}, in the
 order first seen. Scans are read with nessie hosts, so a Host with no
 Results is included; a results stream names only Hosts with Results.
-Other kinds of record are dropped. Malformed lines are reported.
+Problem records pass through unchanged; other kinds are dropped. Malformed
+lines are reported.
 
   nessie scope scan.nessus | rpt scope add
 

@@ -163,6 +163,78 @@ fn filters_preserve_an_upstream_scan_error_without_claiming_it_as_their_own() {
 }
 
 #[test]
+fn scope_and_services_preserve_upstream_problems_byte_for_byte() {
+    if !have_jq() {
+        return;
+    }
+    let error = r#"  {"kind":"problem", "level":"error", "message":"caf\u00e9", "n":1.0}  "#;
+    let warning = r#"{"level":"warning","kind":"problem","extra":{"x":1.00}}"#;
+    let results = nessie(&["results", PRO10], b"").stdout;
+    let input = format!("{error}\n{{\"kind\":\"other\"}}\n{results}{warning}\n{error}\n");
+
+    for verb in ["scope", "services"] {
+        let only_problems = nessie(&[verb], format!("{error}\n{warning}\n{error}\n").as_bytes());
+        assert_eq!(only_problems.code, 0, "{verb}: {}", only_problems.stderr);
+        assert_eq!(only_problems.stdout, format!("{error}\n{warning}\n{error}\n"), "{verb}");
+        assert!(only_problems.stderr.is_empty(), "{verb}: {}", only_problems.stderr);
+
+        let expected = nessie(&[verb], results.as_bytes());
+        assert_eq!(expected.code, 0, "{verb}: {}", expected.stderr);
+        assert!(!expected.stdout.is_empty(), "{verb}");
+        let r = nessie(&[verb], input.as_bytes());
+        assert_eq!(r.code, 0, "{verb}: {}", r.stderr);
+        assert!(r.stderr.is_empty(), "{verb}: {}", r.stderr);
+        assert_eq!(r.stdout.lines().filter(|line| *line == error).count(), 2, "{verb}: {}", r.stdout);
+        assert_eq!(r.stdout.lines().filter(|line| *line == warning).count(), 1, "{verb}: {}", r.stdout);
+        let good: Vec<_> = common::lines(&r.stdout).into_iter().filter(|v| v["kind"] != "problem").collect();
+        assert_eq!(good, common::lines(&expected.stdout), "{verb}: {}", r.stdout);
+
+        let malformed = format!("{error}\n{results}not json\n{warning}\n");
+        let r = nessie(&[verb], malformed.as_bytes());
+        assert_eq!(r.code, 1, "{verb}: {}", r.stderr);
+        assert_eq!(r.stdout.lines().filter(|line| *line == error).count(), 1, "{verb}: {}", r.stdout);
+        assert_eq!(r.stdout.lines().filter(|line| *line == warning).count(), 1, "{verb}: {}", r.stdout);
+        let records = common::lines(&r.stdout);
+        let good: Vec<_> = records.iter().filter(|v| v["kind"] != "problem").cloned().collect();
+        assert_eq!(good, common::lines(&expected.stdout), "{verb}: {}", r.stdout);
+        assert_eq!(records.len(), good.len() + 3, "{verb}: {}", r.stdout);
+        let own_problem = records.last().unwrap();
+        assert_eq!(own_problem["kind"], "problem", "{verb}");
+        assert_eq!(own_problem["command"], format!("nessie-{verb}"), "{verb}");
+        assert_eq!(own_problem["level"], "error", "{verb}");
+        assert_eq!(own_problem["line"], results.lines().count() + 2, "{verb}");
+        assert_eq!(
+            r.stderr,
+            format!("nessie-{verb}: -:{}: not a JSON object\n", results.lines().count() + 2),
+            "{verb}"
+        );
+    }
+}
+
+#[test]
+fn scope_and_services_preserve_errors_from_scan_arguments() {
+    if !have_jq() {
+        return;
+    }
+    for (verb, source_verb) in [("scope", "hosts"), ("services", "results")] {
+        let source = nessie(&[source_verb, "no-such-first.nessus", PRO10], b"");
+        assert_eq!(source.code, 1, "{verb}: {}", source.stderr);
+        let problem = source.stdout.lines().last().unwrap();
+        assert_eq!(serde_json::from_str::<serde_json::Value>(problem).unwrap()["kind"], "problem");
+
+        let expected = nessie(&[verb, PRO10], b"");
+        assert_eq!(expected.code, 0, "{verb}: {}", expected.stderr);
+        assert!(!expected.stdout.is_empty(), "{verb}");
+        let r = nessie(&[verb, "no-such-first.nessus", PRO10], b"");
+        assert_eq!(r.code, 1, "{verb}: {}", r.stderr);
+        assert_eq!(r.stdout.lines().last(), Some(problem), "{verb}: {}", r.stdout);
+        let records = common::lines(&r.stdout);
+        assert_eq!(records[..records.len() - 1], common::lines(&expected.stdout), "{verb}: {}", r.stdout);
+        assert!(r.stderr.contains("no-such-first.nessus"), "{verb}: {}", r.stderr);
+    }
+}
+
+#[test]
 fn usage_errors_exit_2() {
     if !have_jq() {
         return;
@@ -232,5 +304,20 @@ fn stamped_extensions_work_alone_as_gah_installs_them() {
     assert_eq!(String::from_utf8_lossy(&o.stdout), nessie(&["services", PRO10], b"").stdout);
     let o = run(&["filter", "--describe"]);
     assert!(String::from_utf8_lossy(&o.stdout).contains("\"version\":\"9.8.7\""));
+    let problem = r#" {"kind":"problem","level":"error","message":"caf\u00e9","n":1.0} "#;
+    for args in [vec!["scope"], vec!["services"], vec!["filter"], vec!["search", "test"]] {
+        let mut child = Command::new(dir.join("nessie"))
+            .args(&args)
+            .env("PATH", &path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        writeln!(child.stdin.take().unwrap(), "{problem}").unwrap();
+        let o = child.wait_with_output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(String::from_utf8(o.stdout).unwrap(), format!("{problem}\n"), "{args:?}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

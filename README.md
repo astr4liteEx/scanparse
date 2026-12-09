@@ -162,6 +162,9 @@ The starters take scans (read through `nessie results`) or a results stream:
 | `nessie search` | keeps Results whose name, elements or output match a regex; `-i`, `--in cve,synopsis` |
 | `nessie scope` | one rpt `scope` record per Host: `nessie scope scan.nessus \| rpt scope add` |
 
+All four pass incoming `problem` records through unchanged. An upstream
+problem does not itself change an extension's exit code.
+
 ![nessie services listing each Host's open ports, nessie filter picking two CVEs into nessie items, and a unique CVE list from jq](docs/demo/extensions.gif)
 
 ## Recipes
