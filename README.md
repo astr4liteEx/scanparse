@@ -205,9 +205,10 @@ nessie diff last.nessus this.nessus | jq -c 'select(.diff.state != "present" or 
 ## Development
 
 ```sh
-scripts/check.sh           # the gate, as CI runs it: fmt, clippy, tests, cargo audit
+scripts/check.sh           # the gate, as CI runs it: fmt, clippy, tests, cargo audit, Go checks
 scripts/check.sh --perf    # then speed and memory on a ~400 MB synthetic scan
 UPDATE_GOLDEN=1 cargo test # rewrite testdata/golden; review the diff
+NESSIE_RUST=path/to/nessie go test ./...  # also compare the Go parser with Rust live
 ```
 
 Test scans in `testdata/scans` are hand-written, with documentation addresses and `example.test` names; `scripts/gen-scan.py` makes large synthetic ones. `scripts/release.sh` builds the release archives on a `v` tag, and pushing the tag publishes them.
