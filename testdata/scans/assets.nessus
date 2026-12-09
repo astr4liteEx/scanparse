@@ -1,0 +1,311 @@
+<?xml version="1.0" ?>
+<!-- A hand-written scan: documentation addresses, example.test names and invented values, in the wording Nessus plugins use. -->
+<NessusClientData_v2>
+<Policy><policyName>Example policy</policyName></Policy>
+<Report name="Example network" xmlns:cm="http://www.nessus.org/cm">
+
+<!-- A Linux server: a web server whose fixes are back-ported, and a Tomcat that nobody looks after. -->
+<ReportHost name="web01.example.test"><HostProperties>
+<tag name="HOST_START_TIMESTAMP">1794823200</tag>
+<tag name="HOST_END_TIMESTAMP">1794823800</tag>
+<tag name="Credentialed_Scan">true</tag>
+<tag name="host-ip">192.0.2.10</tag>
+<tag name="host-fqdn">web01.example.test</tag>
+<tag name="mac-address">00:00:5e:00:53:10</tag>
+<tag name="system-type">general-purpose</tag>
+<tag name="operating-system">Linux Kernel 5.10.0-21-amd64 on Debian 11.6</tag>
+<tag name="operating-system-conf">100</tag>
+<tag name="cpe-0">cpe:/o:debian:debian_linux:11.6 -&gt; Debian Linux</tag>
+</HostProperties>
+<ReportItem port="22" svc_name="ssh" protocol="tcp" severity="0" pluginID="22964" pluginName="Service Detection" pluginFamily="Service detection">
+<plugin_output>An SSH server is running on this port.</plugin_output>
+</ReportItem>
+<ReportItem port="22" svc_name="ssh" protocol="tcp" severity="0" pluginID="39520" pluginName="Backported Security Patch Detection (SSH)" pluginFamily="General">
+<risk_factor>None</risk_factor>
+<plugin_output>Local checks have been enabled.</plugin_output>
+</ReportItem>
+<ReportItem port="22" svc_name="ssh" protocol="tcp" severity="0" pluginID="181418" pluginName="OpenSSH Detection" pluginFamily="Misc.">
+<cpe>cpe:/a:openbsd:openssh</cpe>
+<asset_inventory>True</asset_inventory>
+<plugin_type>remote</plugin_type>
+<plugin_output>
+  Service : ssh
+  Version : 8.4p1
+  Banner  : SSH-2.0-OpenSSH_8.4p1 Debian-5+deb11u1
+</plugin_output>
+</ReportItem>
+<ReportItem port="80" svc_name="www" protocol="tcp" severity="0" pluginID="48204" pluginName="Apache HTTP Server Version" pluginFamily="Web Servers">
+<cpe>cpe:/a:apache:http_server</cpe>
+<asset_inventory>True</asset_inventory>
+<plugin_type>remote</plugin_type>
+<plugin_output>
+  URL        : http://web01.example.test/
+  Version    : 2.4.99
+  Source     : Server: Apache/2.4.54 (Debian)
+  backported : 1
+  os         : ConvertedDebian
+</plugin_output>
+</ReportItem>
+<ReportItem port="8080" svc_name="www" protocol="tcp" severity="0" pluginID="39446" pluginName="Apache Tomcat Detection" pluginFamily="Web Servers">
+<cpe>cpe:/a:apache:tomcat</cpe>
+<asset_inventory>True</asset_inventory>
+<plugin_type>remote</plugin_type>
+<plugin_output>
+  URL     : http://web01.example.test:8080/
+  Version : 8.5.62
+  backported : 0
+  source  : Apache Tomcat/8.5.62
+</plugin_output>
+</ReportItem>
+<ReportItem port="8080" svc_name="www" protocol="tcp" severity="3" pluginID="900001" pluginName="Invented Tomcat flaw one" pluginFamily="Web Servers">
+<cpe>cpe:/a:apache:tomcat</cpe>
+<cve>CVE-2099-0001</cve>
+<cve>CVE-2099-0002</cve>
+<patch_publication_date>2021/03/01</patch_publication_date>
+<plugin_type>combined</plugin_type>
+<plugin_output>
+  Installed version : 8.5.62
+  Fixed version     : 8.5.63
+</plugin_output>
+</ReportItem>
+<ReportItem port="8080" svc_name="www" protocol="tcp" severity="4" pluginID="900002" pluginName="Invented Tomcat flaw two" pluginFamily="Web Servers">
+<cpe>cpe:/a:apache:tomcat</cpe>
+<cve>CVE-2099-0002</cve>
+<cve>CVE-2099-0003</cve>
+<patch_publication_date>2023/10/10</patch_publication_date>
+<plugin_type>combined</plugin_type>
+<plugin_output>
+  Installed version : 8.5.62
+  Fixed version     : 8.5.94
+</plugin_output>
+</ReportItem>
+<ReportItem port="8080" svc_name="www" protocol="tcp" severity="0" pluginID="900003" pluginName="Apache Tomcat SEoL (8.5.x)" pluginFamily="Web Servers">
+<cpe>cpe:/a:apache:tomcat</cpe>
+<unsupported_by_vendor>true</unsupported_by_vendor>
+<plugin_type>combined</plugin_type>
+<plugin_output>
+  URL                                    : http://web01.example.test:8080/
+  Installed version                      : 8.5.62
+  Security End of Life                   : March 31, 2024
+  Time since Security End of Life (Est.) : &gt;= 2 years
+</plugin_output>
+</ReportItem>
+<ReportItem port="0" svc_name="general" protocol="tcp" severity="3" pluginID="900004" pluginName="Debian dsa-9001 : libexample - security update" pluginFamily="Debian Local Security Checks">
+<cpe>cpe:/o:debian:debian_linux:11.0</cpe>
+<cpe>p-cpe:/a:debian:debian_linux:libexample1</cpe>
+<cve>CVE-2099-0010</cve>
+<patch_publication_date>2026/05/05</patch_publication_date>
+<plugin_type>local</plugin_type>
+<plugin_output>
+Remote package installed : libexample1_1.0-1
+Should be                : libexample1_1.0-1+deb11u2
+</plugin_output>
+</ReportItem>
+<ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="35351" pluginName="System Information Enumeration (via DMI)" pluginFamily="General">
+<plugin_output>
+Chassis Information
+  Serial Number : SYNTHETIC-CHASSIS-1
+  Version       : Not Specified
+  Manufacturer  : Example Computer Corp.
+
+System Information
+  Serial Number : SYNTHETIC-SERIAL-1
+  Version       : Not Specified
+  Manufacturer  : Example Computer Corp.
+  Product Name  : RackServer R100
+  UUID          : 00000000-0000-4000-8000-000000000001
+</plugin_output>
+</ReportItem>
+<ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="22869" pluginName="Software Enumeration (SSH)" pluginFamily="General">
+<plugin_output>
+Here is the list of packages installed on the remote Debian Linux system : 
+
+  ii  acl                  2.2.53-10              amd64        access control list - utilities
+  ii  libexample1:amd64    1.0-1                  amd64        an invented library
+  rc  oldthing             0.9-1                  amd64        removed, its settings kept
+</plugin_output>
+</ReportItem>
+<ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="45590" pluginName="Common Platform Enumeration (CPE)" pluginFamily="General">
+<plugin_output>
+The remote operating system matched the following CPE : 
+
+  cpe:/o:debian:debian_linux:11.6 -&gt; Debian Linux
+
+Following application CPE's matched on the remote system : 
+
+  cpe:/a:apache:http_server:2.4.99 -&gt; Apache Software Foundation Apache HTTP Server
+  cpe:/a:apache:tomcat:8.5.62 -&gt; Apache Software Foundation Tomcat
+  cpe:/a:openbsd:openssh:8.4:p1 -&gt; OpenBSD OpenSSH
+  cpe:/a:jquery:jquery:1.12.4 -&gt; jQuery
+</plugin_output>
+</ReportItem>
+</ReportHost>
+
+<!-- The same machine under another name. -->
+<ReportHost name="shop.example.test"><HostProperties>
+<tag name="HOST_START_TIMESTAMP">1794823200</tag>
+<tag name="HOST_END_TIMESTAMP">1794823860</tag>
+<tag name="host-ip">192.0.2.10</tag>
+<tag name="host-fqdn">shop.example.test</tag>
+</HostProperties>
+<ReportItem port="443" svc_name="www" protocol="tcp" severity="0" pluginID="11219" pluginName="Nessus SYN scanner" pluginFamily="Port scanners">
+<plugin_output>Port 443/tcp was found to be open</plugin_output>
+</ReportItem>
+</ReportHost>
+
+<!-- A Windows server, scanned with credentials, whose hardware is virtual. -->
+<ReportHost name="192.0.2.20"><HostProperties>
+<tag name="HOST_START">Mon Nov 16 10:00:00 2026</tag>
+<tag name="HOST_END">Mon Nov 16 10:20:00 2026</tag>
+<tag name="Credentialed_Scan">true</tag>
+<tag name="host-ip">192.0.2.20</tag>
+<tag name="netbios-name">EXAMPLE\DC01</tag>
+<tag name="system-type">general-purpose</tag>
+<tag name="operating-system">Microsoft Windows Server 2012 R2 Standard</tag>
+<tag name="operating-system-conf">100</tag>
+<tag name="cpe">cpe:/o:microsoft:windows</tag>
+</HostProperties>
+<ReportItem port="445" svc_name="cifs" protocol="tcp" severity="0" pluginID="48942" pluginName="Microsoft Windows SMB Registry : OS Version and Processor Architecture" pluginFamily="Windows">
+<plugin_output>
+Operating System Version = 6.3.9600
+Architecture = x64
+</plugin_output>
+</ReportItem>
+<ReportItem port="445" svc_name="cifs" protocol="tcp" severity="0" pluginID="20811" pluginName="Microsoft Windows Installed Software Enumeration (credentialed check)" pluginFamily="Windows">
+<plugin_output>
+The following software are installed on the remote host :
+
+Example Backup Agent  [version 4.1.0]  [installed on 2024/02/01]
+Microsoft SQL Server 2016 (64-bit)
+Mozilla Firefox 115.0 (x64 en-US)  [version 115.0]  [installed on 2023/07/05]
+
+The following updates are installed :
+
+Microsoft SQL Server 2016 :
+  KB5000001  [version 13.0.6300.2]  [installed on 2/1/2024]
+</plugin_output>
+</ReportItem>
+<ReportItem port="445" svc_name="cifs" protocol="tcp" severity="0" pluginID="20862" pluginName="Mozilla Foundation Application Detection" pluginFamily="Windows">
+<cpe>cpe:/a:mozilla:firefox</cpe>
+<asset_inventory>True</asset_inventory>
+<plugin_type>local</plugin_type>
+<plugin_output>
+  Product : Mozilla Firefox
+  Path    : C:\Program Files\Mozilla Firefox
+  Version : 115.0
+</plugin_output>
+</ReportItem>
+<ReportItem port="1433" svc_name="mssql" protocol="tcp" severity="0" pluginID="10144" pluginName="Microsoft SQL Server TCP/IP Listener Detection" pluginFamily="Service detection">
+<cpe>cpe:/a:microsoft:sql_server</cpe>
+<plugin_type>remote</plugin_type>
+<plugin_output>
+The remote SQL Server version is :
+
+  Version : 13.0.6300.2
+</plugin_output>
+</ReportItem>
+<ReportItem port="445" svc_name="cifs" protocol="tcp" severity="4" pluginID="900005" pluginName="KB9000005: Windows Server 2012 R2 Security Update" pluginFamily="Windows : Microsoft Bulletins">
+<cpe>cpe:/o:microsoft:windows</cpe>
+<cve>CVE-2099-0020</cve>
+<patch_publication_date>2026/09/08</patch_publication_date>
+<plugin_type>local</plugin_type>
+<plugin_output>
+The remote host is missing one of the following rollup KBs :
+  - 9000005
+
+  - C:\Windows\system32\example.dll has not been patched.
+    Remote version : 6.3.9600.20000
+    Should be      : 6.3.9600.22000
+</plugin_output>
+</ReportItem>
+<ReportItem port="0" svc_name="general" protocol="tcp" severity="4" pluginID="900006" pluginName="Microsoft Windows Server 2012 R2 SEoL" pluginFamily="Windows">
+<cpe>cpe:/o:microsoft:windows_server_2012:r2</cpe>
+<unsupported_by_vendor>true</unsupported_by_vendor>
+<plugin_output>
+  OS                                     : Microsoft Windows Server 2012 R2 Standard
+  Security End of Life                   : October 10, 2023
+  Time since Security End of Life (Est.) : &gt;= 3 years
+</plugin_output>
+</ReportItem>
+<ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="24270" pluginName="Computer Manufacturer Information (WMI)" pluginFamily="Windows">
+<plugin_output>
+  Computer Manufacturer : VMware, Inc.
+  Computer Model : VMware Virtual Platform
+  Computer SerialNumber : VMware-00 00 00 00 00 00 00 02
+  Computer Type : Other
+</plugin_output>
+</ReportItem>
+</ReportHost>
+
+<!-- A workstation with two copies of one program. -->
+<ReportHost name="ws042.example.test"><HostProperties>
+<tag name="HOST_START_TIMESTAMP">1794823200</tag>
+<tag name="HOST_END_TIMESTAMP">1794824400</tag>
+<tag name="host-ip">192.0.2.42</tag>
+<tag name="host-fqdn">ws042.example.test</tag>
+<tag name="netbios-name">WS042</tag>
+<tag name="system-type">general-purpose</tag>
+<tag name="operating-system">Microsoft Windows 11 Enterprise Build 22631</tag>
+</HostProperties>
+<ReportItem port="445" svc_name="cifs" protocol="tcp" severity="0" pluginID="900007" pluginName="Example Reader Detection" pluginFamily="Windows">
+<cpe>cpe:/a:example:reader</cpe>
+<asset_inventory>True</asset_inventory>
+<plugin_type>local</plugin_type>
+<plugin_output>
+Nessus detected 2 installs of Example Reader:
+
+  Path    : C:\Program Files\Example Reader
+  Version : 2.0.1.0
+
+  Path    : D:\Old\Example Reader
+  Version : 1.4.0.0
+</plugin_output>
+</ReportItem>
+<ReportItem port="445" svc_name="cifs" protocol="tcp" severity="3" pluginID="900008" pluginName="Example Reader &lt; 2.0 Code Execution" pluginFamily="Windows">
+<cpe>cpe:/a:example:reader</cpe>
+<cve>CVE-2099-0030</cve>
+<patch_publication_date>2025/01/10</patch_publication_date>
+<plugin_type>local</plugin_type>
+<plugin_output>
+  Path              : D:\Old\Example Reader
+  Installed version : 1.4.0.0
+  Fixed version     : 2.0.0.0
+</plugin_output>
+</ReportItem>
+<ReportItem port="3389" svc_name="msrdp?" protocol="tcp" severity="0" pluginID="11219" pluginName="Nessus SYN scanner" pluginFamily="Port scanners">
+<plugin_output>Port 3389/tcp was found to be open</plugin_output>
+</ReportItem>
+</ReportHost>
+
+<!-- A switch, known by its type. -->
+<ReportHost name="192.0.2.1"><HostProperties>
+<tag name="HOST_START_TIMESTAMP">1794823200</tag>
+<tag name="HOST_END_TIMESTAMP">1794823500</tag>
+<tag name="host-ip">192.0.2.1</tag>
+<tag name="system-type">switch</tag>
+<tag name="operating-system">Cisco IOS XE 17.3.4</tag>
+</HostProperties>
+<ReportItem port="161" svc_name="snmp" protocol="udp" severity="0" pluginID="34277" pluginName="Nessus UDP Scanner" pluginFamily="Port scanners"/>
+</ReportHost>
+
+<!-- A host Nessus could only guess at, with a server that hides its version. -->
+<ReportHost name="192.0.2.77"><HostProperties>
+<tag name="HOST_START_TIMESTAMP">1794823200</tag>
+<tag name="HOST_END_TIMESTAMP">1794823560</tag>
+<tag name="host-ip">192.0.2.77</tag>
+<tag name="operating-system">Linux Kernel 4.19
+FreeBSD 13.1</tag>
+<tag name="operating-system-conf">59</tag>
+</HostProperties>
+<ReportItem port="443" svc_name="www" protocol="tcp" severity="0" pluginID="106375" pluginName="nginx HTTP Server Detection" pluginFamily="Web Servers">
+<cpe>cpe:/a:nginx:nginx</cpe>
+<plugin_type>remote</plugin_type>
+<plugin_output>
+  URL     : https://192.0.2.77/
+  Version : unknown
+  source  : Server: nginx
+</plugin_output>
+</ReportItem>
+</ReportHost>
+</Report>
+</NessusClientData_v2>
