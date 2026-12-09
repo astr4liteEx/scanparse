@@ -1,6 +1,8 @@
-//! Messages on stderr: `nessie: <path>:<line>:<column>: [warning: ]<message>`,
+//! Messages on stderr and error records to write after the good output.
+//! Stderr: `nessie: <path>:<line>:<column>: [warning: ]<message>`,
 //! leaving out whatever isn't known (convention §3).
 
+use serde_json::{Value, json};
 use std::io::Write;
 
 /// Where a message points. Every part is optional.
@@ -30,17 +32,34 @@ impl<'a> Loc<'a> {
 pub struct Diag<'w> {
     w: &'w mut dyn Write,
     failed: bool,
+    problems: Vec<Value>,
 }
 
 impl<'w> Diag<'w> {
     pub fn new(w: &'w mut dyn Write) -> Self {
-        Self { w, failed: false }
+        Self { w, failed: false, problems: Vec::new() }
     }
 
     /// An error: the run will exit 1.
     pub fn error(&mut self, loc: Loc, msg: impl std::fmt::Display) {
         self.failed = true;
-        self.emit(loc, "", &msg.to_string());
+        let msg = msg.to_string().replace('\n', " ");
+        self.emit(loc, "", &msg);
+        let mut problem = json!({
+            "kind": "problem",
+            "path": loc.path.unwrap_or("."),
+            "rule": "input",
+            "level": "error",
+            "message": msg,
+            "command": "nessie",
+        });
+        if let Some(line) = loc.line {
+            problem["line"] = line.into();
+        }
+        if let Some(column) = loc.column {
+            problem["column"] = column.into();
+        }
+        self.problems.push(problem);
     }
 
     /// A warning: printed, but the exit code is unchanged.
@@ -62,6 +81,14 @@ impl<'w> Diag<'w> {
     /// The exit code so far: 0, or 1 after an error.
     pub fn code(&self) -> i32 {
         if self.failed { crate::exit::PROBLEMS } else { crate::exit::OK }
+    }
+
+    /// Writes the queued errors in order, after all normal records.
+    pub fn write_problems(&mut self, w: &mut dyn Write) -> std::io::Result<()> {
+        for problem in self.problems.drain(..) {
+            crate::jsonl::write_value(w, &problem)?;
+        }
+        Ok(())
     }
 
     fn emit(&mut self, loc: Loc, level: &str, msg: &str) {

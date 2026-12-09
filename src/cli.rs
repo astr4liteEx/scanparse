@@ -220,6 +220,9 @@ pub fn run(args: &[String], io: &mut Io) -> i32 {
             Loc::none(),
             format!("unknown verb {first}: not built in, and no nessie-{first} on PATH (see nessie help)"),
         );
+        if !io.stdout_tty {
+            let _ = d.write_problems(io.stdout);
+        }
         return exit::USAGE;
     };
     if rest.len() == 1 && rest[0] == "--describe" {
@@ -230,6 +233,9 @@ pub fn run(args: &[String], io: &mut Io) -> i32 {
         Err(e) => {
             let mut d = Diag::new(io.stderr);
             d.error(Loc::none(), format!("{}: {e}", verb.name));
+            if !io.stdout_tty {
+                let _ = d.write_problems(io.stdout);
+            }
             let _ = writeln!(io.stderr, "usage: {}", verb.usage);
             return exit::USAGE;
         }
@@ -250,7 +256,12 @@ pub fn run(args: &[String], io: &mut Io) -> i32 {
             stdout_tty: io.stdout_tty,
             style: io.style,
         };
-        (verb.run)(&parsed, &mut ctx)
+        let code = (verb.run)(&parsed, &mut ctx);
+        if (!ctx.stdout_tty || parsed.has("json")) && ctx.diag.write_problems(ctx.stdout).is_err() {
+            code.max(exit::PROBLEMS)
+        } else {
+            code
+        }
     };
     if !tables {
         return code;

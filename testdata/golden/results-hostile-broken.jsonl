@@ -1,0 +1,1 @@
+{"kind":"problem","path":"testdata/scans/hostile/broken.nessus","rule":"input","level":"error","message":"broken XML: ill-formed document: expected `</ReportHost>`, but `</Report>` was found","command":"nessie","line":5}

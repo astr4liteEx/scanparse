@@ -42,7 +42,10 @@ fn several_files_run_one_after_another_and_a_bad_one_doesnt_stop_the_rest() {
         b"",
     );
     assert_eq!(r.code, 1);
-    assert_eq!(lines(&r.stdout).len(), 1);
+    let records = lines(&r.stdout);
+    assert_eq!(records.len(), 3);
+    assert_eq!(records[0]["kind"], "nessus-result");
+    assert!(records[1..].iter().all(|r| r["kind"] == "problem" && r["level"] == "error"));
     assert!(r.stderr.contains("refusing a DOCTYPE") && r.stderr.contains("nope.nessus: can't read"), "{}", r.stderr);
 }
 
