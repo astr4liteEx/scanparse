@@ -118,7 +118,7 @@ System Information
 </ReportItem>
 <ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="22869" pluginName="Software Enumeration (SSH)" pluginFamily="General">
 <plugin_output>
-Here is the list of packages installed on the remote Debian Linux system : 
+Here is the list of packages installed on the remote Debian Linux system :
 
   ii  acl                  2.2.53-10              amd64        access control list - utilities
   ii  libexample1:amd64    1.0-1                  amd64        an invented library
@@ -127,11 +127,11 @@ Here is the list of packages installed on the remote Debian Linux system :
 </ReportItem>
 <ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="45590" pluginName="Common Platform Enumeration (CPE)" pluginFamily="General">
 <plugin_output>
-The remote operating system matched the following CPE : 
+The remote operating system matched the following CPE :
 
   cpe:/o:debian:debian_linux:11.6 -&gt; Debian Linux
 
-Following application CPE's matched on the remote system : 
+Following application CPE's matched on the remote system :
 
   cpe:/a:apache:http_server:2.4.99 -&gt; Apache Software Foundation Apache HTTP Server
   cpe:/a:apache:tomcat:8.5.62 -&gt; Apache Software Foundation Tomcat
