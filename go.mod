@@ -1,6 +1,12 @@
-// The Go rewrite of nessie starts with the Nessus parser (step 5.1). The
-// module version stays at the oldest Go the project tests with until the
-// chainkit commands arrive; bump it with them.
+// The Go rewrite of nessie. Step 5.1 puts the parser's results, hosts and
+// scan verbs on chainkit's command layer; later steps add the rest.
 module github.com/astr4liteEx/nessie
 
-go 1.24.0
+go 1.27.0
+
+require (
+	github.com/astr4liteEx/chainkit v0.0.0
+	github.com/spf13/cobra v1.10.2
+)
+
+replace github.com/astr4liteEx/chainkit => ../chainkit

@@ -1,6 +1,6 @@
 // Package verbs holds the source verbs that read scans: the Rust code's
-// results, hosts and scan visitors, without the command-line layer. Step 5.2
-// puts them on chainkit's commands; step 5.1 compares them with Rust.
+// results, hosts and scan visitors, without the command-line layer. The app
+// package puts them on chainkit's commands.
 package verbs
 
 import (

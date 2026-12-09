@@ -1,0 +1,57 @@
+// Package app is nessie's command line on chainkit: the tool description and
+// the results, hosts and scan commands.
+package app
+
+import (
+	"context"
+	"io"
+
+	"github.com/spf13/cobra"
+
+	"github.com/astr4liteEx/chainkit/cli"
+	"github.com/astr4liteEx/chainkit/record"
+)
+
+// version is the release in Cargo.toml; release builds are tagged v<version>.
+const version = "0.1.0"
+
+// Run executes nessie with the arguments after the program name and returns
+// its exit code.
+func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return cli.Run(ctx, newTool(), args, stdin, stdout, stderr)
+}
+
+// newTool describes nessie to chainkit. Commands are built afresh for every
+// run, as cli.Tool expects.
+func newTool() *cli.Tool {
+	return &cli.Tool{
+		Name:    "nessie",
+		Summary: "Read Nessus scans and emit what is in them as records",
+		Long: "nessie reads Nessus scans and emits what is in them as JSON Lines records.\n\n" +
+			"Each source command reads XML only, from files or stdin; at most one input may be -.\n" +
+			"A compressed scan: zcat scan.nessus.gz | nessie results",
+		Version: version,
+		Format:  2, // NessusClientData_v2, rpt's format
+		SchemaVersions: map[string]int{
+			"nessus-result":  1,
+			"nessus-item":    1,
+			"nessus-host":    1,
+			"nessus-scan":    1,
+			"nessus-service": 1,
+		},
+		Commands: []*cobra.Command{
+			resultsCommand(),
+			hostsCommand(),
+			scanCommand(),
+		},
+	}
+}
+
+// sourceAnnotations are the pipeline metadata a source command advertises.
+func sourceAnnotations() map[string]string {
+	return map[string]string{
+		cli.InputAnnotation:  "xml/nessus",
+		cli.OutputAnnotation: "records",
+		cli.RolesAnnotation:  record.RoleSource,
+	}
+}
