@@ -32,10 +32,26 @@ type xmlReader struct {
 	pendingEnd   bool
 	pendingName  string
 	replacedRefs uint64
+	names        map[string]string // interned element names
+	attrs        []byte            // reused by readStart
 }
 
 func newXMLReader(src io.Reader) *xmlReader {
 	return &xmlReader{in: newInput(src)}
+}
+
+func (x *xmlReader) intern(name []byte) string {
+	if s, ok := x.names[string(name)]; ok {
+		return s
+	}
+	if x.names == nil {
+		x.names = make(map[string]string, 64)
+	}
+	s := string(name)
+	if len(x.names) < 4096 {
+		x.names[s] = s
+	}
+	return s
 }
 
 func (x *xmlReader) next() (event, error) {
@@ -69,29 +85,37 @@ func (x *xmlReader) next() (event, error) {
 			}
 			return event{kind: eventRef, name: name}, nil
 		}
-		switch {
-		case x.hasPrefix("<!--"):
-			if _, err := x.skipThrough("-->"); err != nil {
-				return event{}, x.broken(err)
+		// One look at the byte after '<' picks the common path; only the
+		// less common forms need a prefix check.
+		if x.in.ensure(2) {
+			switch x.in.buf[x.in.pos+1] {
+			case '!':
+				switch {
+				case x.hasPrefix("<!--"):
+					if _, err := x.skipThrough("-->"); err != nil {
+						return event{}, x.broken(err)
+					}
+					continue
+				case x.hasPrefix("<![CDATA["):
+					x.in.advance(len("<![CDATA["))
+					data, err := x.readUntil([]byte("]]>"))
+					if err != nil {
+						return event{}, x.broken(fmt.Errorf("syntax error: CDATA not closed: `]]>` not found before end of input"))
+					}
+					return event{kind: eventCData, text: data}, nil
+				default:
+					return event{}, x.doctypeError()
+				}
+			case '?':
+				if _, err := x.skipThrough("?>"); err != nil {
+					return event{}, x.broken(err)
+				}
+				continue
+			case '/':
+				return x.readEnd()
 			}
-		case x.hasPrefix("<?"):
-			if _, err := x.skipThrough("?>"); err != nil {
-				return event{}, x.broken(err)
-			}
-		case x.hasPrefix("<![CDATA["):
-			x.in.advance(len("<![CDATA["))
-			data, err := x.readUntil([]byte("]]>"))
-			if err != nil {
-				return event{}, x.broken(fmt.Errorf("syntax error: CDATA not closed: `]]>` not found before end of input"))
-			}
-			return event{kind: eventCData, text: data}, nil
-		case x.hasPrefix("<!"):
-			return event{}, x.doctypeError()
-		case x.hasPrefix("</"):
-			return x.readEnd()
-		default:
-			return x.readStart()
 		}
+		return x.readStart()
 	}
 }
 
@@ -184,37 +208,379 @@ func (x *xmlReader) doctypeError() error {
 	}
 }
 
+// indexStartName finds the first byte that ends a start-tag name.
+func indexStartName(b []byte) int {
+	for i, c := range b {
+		switch c {
+		case ' ', '\t', '\r', '\n', '/', '>':
+			return i
+		}
+	}
+	return -1
+}
+
+// indexEndName finds the first byte that ends an end-tag name.
+func indexEndName(b []byte) int {
+	for i, c := range b {
+		switch c {
+		case ' ', '\t', '\r', '\n', '>':
+			return i
+		}
+	}
+	return -1
+}
+
+// indexAttrStop finds the first byte that matters while reading a tag's
+// attributes: a quote, a space or the closing '>'.
+func indexAttrStop(b []byte) int {
+	for i, c := range b {
+		switch c {
+		case '"', '\'', ' ', '\t', '\r', '\n', '>':
+			return i
+		}
+	}
+	return -1
+}
+
+// skipElement consumes the element just started, and everything in it, without
+// building events. It is the fast path for Policy, for Results below
+// --min-severity and for unknown elements: same well-formedness checks and
+// messages as walking them with next, but no names kept, no text decoded and
+// no attributes stored.
+func (x *xmlReader) skipElement() error {
+	if x.pendingEnd {
+		x.pendingEnd = false
+		x.stack = x.stack[:len(x.stack)-1]
+		return nil
+	}
+	var names [][]byte
+	depth := 0
+	for {
+		if x.in.atEOF() {
+			return stop("unexpected end of file")
+		}
+		if !x.in.ensure(1) {
+			if x.in.readErr != nil {
+				return x.broken(x.in.readErr)
+			}
+			return stop("unexpected end of file")
+		}
+		if x.in.buf[x.in.pos] != '<' {
+			if err := x.skipText(); err != nil {
+				return err
+			}
+			continue
+		}
+		if x.in.ensure(2) {
+			switch x.in.buf[x.in.pos+1] {
+			case '!':
+				switch {
+				case x.hasPrefix("<!--"):
+					if _, err := x.skipThrough("-->"); err != nil {
+						return x.broken(err)
+					}
+					continue
+				case x.hasPrefix("<![CDATA["):
+					x.in.advance(len("<![CDATA["))
+					if _, err := x.readUntil([]byte("]]>")); err != nil {
+						return x.broken(fmt.Errorf("syntax error: CDATA not closed: `]]>` not found before end of input"))
+					}
+					continue
+				default:
+					return x.doctypeError()
+				}
+			case '?':
+				if _, err := x.skipThrough("?>"); err != nil {
+					return x.broken(err)
+				}
+				continue
+			case '/':
+				name, err := x.scanEnd()
+				if err != nil {
+					return err
+				}
+				if depth == 0 {
+					want := ""
+					if len(x.stack) > 0 {
+						want = x.stack[len(x.stack)-1]
+					}
+					if want == "" {
+						return x.broken(fmt.Errorf("ill-formed document: closing tag `</%s>` with no open element", string(name)))
+					}
+					if !equalString(name, want) {
+						return x.broken(fmt.Errorf("ill-formed document: expected `</%s>`, but `</%s>` was found", want, string(name)))
+					}
+					x.stack = x.stack[:len(x.stack)-1]
+					return nil
+				}
+				want := names[depth-1]
+				if !bytes.Equal(name, want) {
+					return x.broken(fmt.Errorf("ill-formed document: expected `</%s>`, but `</%s>` was found", want, string(name)))
+				}
+				depth--
+				continue
+			}
+		}
+		name, selfClosing, err := x.scanStart()
+		if err != nil {
+			return err
+		}
+		if selfClosing {
+			continue
+		}
+		if depth == len(names) {
+			names = append(names, nil)
+		}
+		names[depth] = append(names[depth][:0], name...)
+		depth++
+	}
+}
+
+// skipText moves to the next '<', checking the syntax of entity references
+// (their names are not resolved in a skipped element).
+func (x *xmlReader) skipText() error {
+	for {
+		if len(x.in.buf) == x.in.pos {
+			if x.in.eof {
+				return nil
+			}
+			if err := x.in.fill(); err != nil && x.in.eof && x.in.readErr != nil {
+				return x.broken(x.in.readErr)
+			}
+			continue
+		}
+		b := x.in.buf[x.in.pos:]
+		i := bytes.IndexByte(b, '<')
+		if i < 0 {
+			i = len(b)
+		}
+		if j := bytes.IndexByte(b[:i], '&'); j >= 0 {
+			x.in.advance(j)
+			if err := x.skipRef(); err != nil {
+				return err
+			}
+			continue
+		}
+		x.in.advance(i)
+		if i < len(b) {
+			return nil
+		}
+	}
+}
+
+// skipRef consumes an entity reference, checking only that it ends.
+func (x *xmlReader) skipRef() error {
+	x.in.advance(1) // &
+	n := 0
+	for {
+		b := x.in.buf[x.in.pos:]
+		i := bytes.IndexAny(b, ";<")
+		if i < 0 {
+			if n+len(b) > 256 {
+				return x.broken(fmt.Errorf("syntax error: unclosed entity reference"))
+			}
+			n += len(b)
+			x.in.advance(len(b))
+			if !x.in.ensure(1) {
+				return x.broken(fmt.Errorf("syntax error: unclosed entity reference"))
+			}
+			continue
+		}
+		if b[i] == '<' {
+			return x.broken(fmt.Errorf("syntax error: unclosed entity reference"))
+		}
+		if n+i > 256 {
+			return x.broken(fmt.Errorf("syntax error: unclosed entity reference"))
+		}
+		x.in.advance(i + 1)
+		return nil
+	}
+}
+
+// scanStart reads a start tag without keeping its attributes: the element
+// name (valid until the next fill) and whether it closes itself.
+func (x *xmlReader) scanStart() (name []byte, selfClosing bool, err error) {
+	x.in.advance(1) // <
+	owned := false
+	for {
+		b := x.in.buf[x.in.pos:]
+		i := indexStartName(b)
+		if i < 0 {
+			name = append(name, b...)
+			owned = true
+			x.in.advance(len(b))
+			if !x.in.ensure(1) {
+				return nil, false, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+			}
+			continue
+		}
+		if name == nil {
+			name = b[:i:i]
+		} else {
+			name = append(name, b[:i]...)
+		}
+		x.in.advance(i)
+		break
+	}
+	if len(name) == 0 {
+		return nil, false, x.broken(fmt.Errorf("syntax error: a tag with no name"))
+	}
+	last := byte(0)
+	quote := byte(0)
+	for {
+		b := x.in.buf[x.in.pos:]
+		if len(b) == 0 {
+			if !owned {
+				name = append([]byte(nil), name...)
+				owned = true
+			}
+			if !x.in.ensure(1) {
+				return nil, false, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+			}
+			continue
+		}
+		if quote != 0 {
+			i := bytes.IndexByte(b, quote)
+			if i < 0 {
+				if !owned {
+					name = append([]byte(nil), name...)
+					owned = true
+				}
+				lastByte(b, &last)
+				x.in.advance(len(b))
+				if !x.in.ensure(1) {
+					return nil, false, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+				}
+				continue
+			}
+			lastByte(b[:i+1], &last)
+			x.in.advance(i + 1)
+			quote = 0
+			continue
+		}
+		i := indexAttrStop(b)
+		if i < 0 {
+			if !owned {
+				name = append([]byte(nil), name...)
+				owned = true
+			}
+			lastByte(b, &last)
+			x.in.advance(len(b))
+			if !x.in.ensure(1) {
+				return nil, false, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+			}
+			continue
+		}
+		if b[i] == '>' {
+			lastByte(b[:i], &last)
+			x.in.advance(i + 1)
+			break
+		}
+		lastByte(b[:i+1], &last)
+		x.in.advance(i + 1)
+		if b[i] == '"' || b[i] == '\'' {
+			quote = b[i]
+		}
+	}
+	return name, last == '/', nil
+}
+
+func lastByte(b []byte, last *byte) {
+	for _, c := range b {
+		if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+			*last = c
+		}
+	}
+}
+
+// scanEnd reads an end tag without interning its name.
+func (x *xmlReader) scanEnd() ([]byte, error) {
+	x.in.advance(2) // </
+	var name []byte
+	for {
+		b := x.in.buf[x.in.pos:]
+		i := indexEndName(b)
+		if i < 0 {
+			name = append(name, b...)
+			x.in.advance(len(b))
+			if !x.in.ensure(1) {
+				return nil, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+			}
+			continue
+		}
+		if name == nil {
+			name = b[:i:i]
+		} else {
+			name = append(name, b[:i]...)
+		}
+		x.in.advance(i)
+		if b[i] == '>' {
+			x.in.advance(1)
+			return name, nil
+		}
+		// Only whitespace may follow the name.
+		if name != nil {
+			name = append([]byte(nil), name...)
+		}
+		x.in.advance(1)
+		for {
+			if !x.in.ensure(1) {
+				return nil, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+			}
+			c := x.in.buf[x.in.pos]
+			x.in.advance(1)
+			if c == '>' {
+				return name, nil
+			}
+			if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+				return nil, x.broken(fmt.Errorf("ill-formed document: unexpected content in an end tag"))
+			}
+		}
+	}
+}
+
 func (x *xmlReader) readEnd() (event, error) {
 	x.in.advance(2) // </
 	var name []byte
 	for {
-		if !x.in.ensure(1) {
-			return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+		b := x.in.buf[x.in.pos:]
+		i := indexEndName(b)
+		if i < 0 {
+			name = append(name, b...)
+			x.in.advance(len(b))
+			if !x.in.ensure(1) {
+				return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+			}
+			continue
 		}
-		c := x.in.buf[x.in.pos]
-		if c == '>' {
+		if name == nil {
+			name = b[:i:i]
+		} else {
+			name = append(name, b[:i]...)
+		}
+		x.in.advance(i)
+		if b[i] == '>' {
 			x.in.advance(1)
 			break
 		}
-		if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
-			// Only whitespace may follow the name.
+		// Only whitespace may follow the name.
+		if name != nil {
+			name = append([]byte(nil), name...)
+		}
+		x.in.advance(1)
+		for {
+			if !x.in.ensure(1) {
+				return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+			}
+			c := x.in.buf[x.in.pos]
 			x.in.advance(1)
-			for {
-				if !x.in.ensure(1) {
-					return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
-				}
-				c = x.in.buf[x.in.pos]
-				x.in.advance(1)
-				if c == '>' {
-					goto done
-				}
-				if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
-					return event{}, x.broken(fmt.Errorf("ill-formed document: unexpected content in an end tag"))
-				}
+			if c == '>' {
+				goto done
+			}
+			if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+				return event{}, x.broken(fmt.Errorf("ill-formed document: unexpected content in an end tag"))
 			}
 		}
-		name = append(name, c)
-		x.in.advance(1)
 	}
 done:
 	want := ""
@@ -224,55 +590,100 @@ done:
 	if want == "" {
 		return event{}, x.broken(fmt.Errorf("ill-formed document: closing tag `</%s>` with no open element", string(name)))
 	}
-	if want != string(name) {
+	if len(name) != len(want) || !equalString(name, want) {
 		return event{}, x.broken(fmt.Errorf("ill-formed document: expected `</%s>`, but `</%s>` was found", want, string(name)))
 	}
 	x.stack = x.stack[:len(x.stack)-1]
-	return event{kind: eventEnd, name: string(name)}, nil
+	return event{kind: eventEnd, name: want}, nil
+}
+
+// equalString reports whether b is s without allocating.
+func equalString(b []byte, s string) bool {
+	if len(b) != len(s) {
+		return false
+	}
+	for i := range b {
+		if b[i] != s[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (x *xmlReader) readStart() (event, error) {
 	x.in.advance(1) // <
 	var name []byte
 	for {
-		if !x.in.ensure(1) {
-			return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+		b := x.in.buf[x.in.pos:]
+		i := indexStartName(b)
+		if i < 0 {
+			name = append(name, b...)
+			x.in.advance(len(b))
+			if !x.in.ensure(1) {
+				return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+			}
+			continue
 		}
-		c := x.in.buf[x.in.pos]
-		if c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '/' || c == '>' {
-			break
+		if name == nil {
+			name = b[:i:i]
+		} else {
+			name = append(name, b[:i]...)
 		}
-		name = append(name, c)
-		x.in.advance(1)
+		x.in.advance(i)
+		break
 	}
 	if len(name) == 0 {
 		return event{}, x.broken(fmt.Errorf("syntax error: a tag with no name"))
 	}
-	var attrs []byte
+	// Keep the name before reading attributes: a tag that crosses a buffer
+	// boundary refills the buffer, and the name may still point into it.
+	nameStr := x.intern(name)
+	attrs := x.attrs[:0]
 	quote := byte(0)
 	for {
-		if !x.in.ensure(1) {
-			return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
-		}
-		c := x.in.buf[x.in.pos]
-		switch {
-		case quote != 0:
-			if c == quote {
-				quote = 0
+		b := x.in.buf[x.in.pos:]
+		if len(b) == 0 {
+			if !x.in.ensure(1) {
+				return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
 			}
-			attrs = append(attrs, c)
-		case c == '"' || c == '\'':
-			quote = c
-			attrs = append(attrs, c)
-		case c == '>':
-			x.in.advance(1)
-			goto done
-		default:
-			attrs = append(attrs, c)
+			continue
 		}
-		x.in.advance(1)
+		if quote != 0 {
+			i := bytes.IndexByte(b, quote)
+			if i < 0 {
+				attrs = append(attrs, b...)
+				x.in.advance(len(b))
+				if !x.in.ensure(1) {
+					return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+				}
+				continue
+			}
+			attrs = append(attrs, b[:i+1]...)
+			x.in.advance(i + 1)
+			quote = 0
+			continue
+		}
+		i := indexAttrStop(b)
+		if i < 0 {
+			attrs = append(attrs, b...)
+			x.in.advance(len(b))
+			if !x.in.ensure(1) {
+				return event{}, x.broken(fmt.Errorf("syntax error: tag not closed: `>` not found before end of input"))
+			}
+			continue
+		}
+		if b[i] == '>' {
+			attrs = append(attrs, b[:i]...)
+			x.in.advance(i + 1)
+			break
+		}
+		attrs = append(attrs, b[:i+1]...)
+		x.in.advance(i + 1)
+		if b[i] == '"' || b[i] == '\'' {
+			quote = b[i]
+		}
 	}
-done:
+	x.attrs = attrs
 	selfClosing := false
 	for len(attrs) > 0 && (attrs[len(attrs)-1] == ' ' || attrs[len(attrs)-1] == '\t' || attrs[len(attrs)-1] == '\r' || attrs[len(attrs)-1] == '\n') {
 		attrs = attrs[:len(attrs)-1]
@@ -281,7 +692,6 @@ done:
 		selfClosing = true
 		attrs = attrs[:len(attrs)-1]
 	}
-	nameStr := string(name)
 	x.stack = append(x.stack, nameStr)
 	if selfClosing {
 		x.pendingEnd = true
@@ -305,11 +715,23 @@ func (x *xmlReader) readText() (data []byte, atRef bool) {
 			continue
 		}
 		b := x.in.buf[x.in.pos:]
-		i := 0
-		for i < len(b) && b[i] != '<' && b[i] != '&' {
-			i++
+		i := len(b)
+		if j := bytes.IndexByte(b, '<'); j >= 0 {
+			i = j
+			if k := bytes.IndexByte(b[:j], '&'); k >= 0 {
+				i = k
+			}
+		} else if j := bytes.IndexByte(b, '&'); j >= 0 {
+			i = j
 		}
 		if i > 0 {
+			if out == nil && i < len(b) && bytes.IndexByte(b[:i], '\r') < 0 {
+				// A complete run: hand back the buffer as it is. The parser
+				// uses the text before asking for the next event.
+				seg := b[:i:i]
+				x.in.advance(i)
+				return seg, b[i] == '&'
+			}
 			out = appendXMLText(out, b[:i])
 			x.in.advance(i)
 			continue
@@ -323,6 +745,9 @@ func (x *xmlReader) readText() (data []byte, atRef bool) {
 
 // appendXMLText normalizes \r\n and lone \r to \n.
 func appendXMLText(dst, seg []byte) []byte {
+	if bytes.IndexByte(seg, '\r') < 0 {
+		return append(dst, seg...)
+	}
 	for i := 0; i < len(seg); i++ {
 		if seg[i] != '\r' {
 			dst = append(dst, seg[i])
@@ -342,18 +767,27 @@ func (x *xmlReader) readRefName() (string, error) {
 	x.in.advance(1) // &
 	var name []byte
 	for {
-		if !x.in.ensure(1) {
+		b := x.in.buf[x.in.pos:]
+		i := bytes.IndexAny(b, ";<")
+		if i < 0 {
+			if len(name)+len(b) > 256 {
+				return "", x.broken(fmt.Errorf("syntax error: unclosed entity reference"))
+			}
+			name = append(name, b...)
+			x.in.advance(len(b))
+			if !x.in.ensure(1) {
+				return "", x.broken(fmt.Errorf("syntax error: unclosed entity reference"))
+			}
+			continue
+		}
+		if b[i] == '<' {
 			return "", x.broken(fmt.Errorf("syntax error: unclosed entity reference"))
 		}
-		c := x.in.buf[x.in.pos]
-		if c == ';' {
-			x.in.advance(1)
-			return string(name), nil
-		}
-		if c == '<' || len(name) >= 256 {
+		if len(name)+i > 256 {
 			return "", x.broken(fmt.Errorf("syntax error: unclosed entity reference"))
 		}
-		name = append(name, c)
-		x.in.advance(1)
+		name = append(name, b[:i]...)
+		x.in.advance(i + 1)
+		return string(name), nil
 	}
 }

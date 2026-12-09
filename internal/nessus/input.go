@@ -4,6 +4,7 @@
 package nessus
 
 import (
+	"bytes"
 	"io"
 	"unicode/utf8"
 )
@@ -18,6 +19,7 @@ type input struct {
 	pos      int
 	carry    []byte
 	scratch  []byte
+	raw      []byte
 	eof      bool
 	readErr  error
 	line     uint64 // 1 + newlines consumed so far
@@ -44,9 +46,10 @@ func (in *input) fill() error {
 			continue
 		}
 		if n > 0 {
-			raw := make([]byte, 0, len(in.carry)+n)
+			raw := in.raw[:0]
 			raw = append(raw, in.carry...)
 			raw = append(raw, in.scratch[:n]...)
+			in.raw = raw
 			in.carry = in.carry[:0]
 			in.pushValid(raw, err == io.EOF)
 		} else if err == io.EOF {
@@ -66,6 +69,12 @@ func (in *input) fill() error {
 // pushValid appends raw with invalid sequences replaced, keeping an incomplete
 // sequence at the end for the next chunk (unless at EOF).
 func (in *input) pushValid(raw []byte, eof bool) {
+	// Almost every chunk is valid: append it in one go. The per-byte pass
+	// below is only for invalid sequences and a split final sequence.
+	if utf8.Valid(raw) {
+		in.buf = append(in.buf, raw...)
+		return
+	}
 	for len(raw) > 0 {
 		if !utf8.FullRune(raw) {
 			if !eof {
@@ -107,9 +116,13 @@ func (in *input) advance(n int) {
 	if end > len(in.buf) {
 		end = len(in.buf)
 	}
-	for _, c := range in.buf[in.pos:end] {
-		if c == '\n' {
-			in.line++
+	if end > in.pos {
+		if end == in.pos+1 {
+			if in.buf[in.pos] == '\n' {
+				in.line++
+			}
+		} else {
+			in.line += uint64(bytes.Count(in.buf[in.pos:end], []byte{'\n'}))
 		}
 	}
 	in.pos = end

@@ -627,22 +627,5 @@ func (p *parser) text() (string, error) {
 
 // skip reads to the end of the element just started without keeping it.
 func (p *parser) skip() error {
-	depth := uint32(0)
-	for {
-		ev, err := p.next()
-		if err != nil {
-			return err
-		}
-		switch ev.kind {
-		case eventStart:
-			depth++
-		case eventEnd:
-			if depth == 0 {
-				return nil
-			}
-			depth--
-		case eventEOF:
-			return stop("unexpected end of file")
-		}
-	}
+	return p.x.skipElement()
 }

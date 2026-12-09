@@ -168,6 +168,32 @@ func TestAnUnknownEntityStopsTheFile(t *testing.T) {
 	}
 }
 
+// The fast skip path for Policy and other unread elements must still check
+// XML well-formedness the same way walking the events does.
+func TestSkippedElementsAreStillChecked(t *testing.T) {
+	cases := []struct{ name, xml, want string }{
+		{"unclosed ref", `<NessusClientData_v2><Policy><item>a&b</item></Policy><Report/></NessusClientData_v2>`, "syntax error: unclosed entity reference"},
+		{"mismatched end", `<NessusClientData_v2><Policy><item><x>a</y></item></Policy><Report/></NessusClientData_v2>`, "expected `</x>`, but `</y>` was found"},
+		{"unclosed cdata", `<NessusClientData_v2><Policy><item><![CDATA[x</item></Policy><Report/></NessusClientData_v2>`, "CDATA not closed"},
+		{"doctype", `<NessusClientData_v2><Policy><!DOCTYPE x><item/></Policy><Report/></NessusClientData_v2>`, "refusing a DOCTYPE"},
+		{"eof", `<NessusClientData_v2><Policy><item>`, "unexpected end of file"},
+	}
+	for _, c := range cases {
+		_, ok, err := run(c.xml, Options{})
+		if ok {
+			t.Fatalf("%s: accepted", c.name)
+		}
+		if !strings.Contains(err, c.want) {
+			t.Fatalf("%s: %q", c.name, err)
+		}
+	}
+	// A skipped element does not resolve references: an unknown one is fine.
+	_, ok, err := run(`<NessusClientData_v2><Policy><item>a&nbsp;b</item></Policy><Report/></NessusClientData_v2>`, Options{})
+	if !ok {
+		t.Fatalf("unknown entity in a skipped element: %q", err)
+	}
+}
+
 // The Rust unit test's XML lacks a </Report>; that exercises quick-xml's
 // end-name check differently in its unit harness than through the command
 // line. This port keeps the test's intent: one invalid Result is skipped and
