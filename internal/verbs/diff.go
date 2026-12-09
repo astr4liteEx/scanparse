@@ -62,7 +62,7 @@ func NewDiff(opts stream.Options) *Diff {
 
 // ReadOld reads and keys the old side, passing other records through.
 func (v *Diff) ReadOld(w io.Writer, path string, src *bufio.Reader, format input.Format, d *diag.Diag) bool {
-	stream.Read(path, src, format, v.opts, d, func(ev stream.Event) bool {
+	ok := stream.Read(path, src, format, v.opts, d, func(ev stream.Event) bool {
 		switch ev.Kind {
 		case stream.HostEvent:
 			v.hosts.ID(ev.Host)
@@ -80,13 +80,13 @@ func (v *Diff) ReadOld(w io.Writer, path string, src *bufio.Reader, format input
 		}
 		return !v.closed
 	})
-	return !v.closed
+	return ok && !v.closed
 }
 
 // ReadNew streams the new side against the old, writing new and present
 // Results as they arrive.
 func (v *Diff) ReadNew(w io.Writer, path string, src *bufio.Reader, format input.Format, d *diag.Diag) bool {
-	stream.Read(path, src, format, v.opts, d, func(ev stream.Event) bool {
+	ok := stream.Read(path, src, format, v.opts, d, func(ev stream.Event) bool {
 		switch ev.Kind {
 		case stream.HostEvent:
 			if id, ok := v.hosts.Find(ev.Host); ok {
@@ -120,7 +120,7 @@ func (v *Diff) ReadNew(w io.Writer, path string, src *bufio.Reader, format input
 		}
 		return !v.closed
 	})
-	return !v.closed
+	return ok && !v.closed
 }
 
 // Finish writes the old Results the new side didn't have.

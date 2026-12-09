@@ -98,35 +98,18 @@ func diffCommand() *cobra.Command {
 			d := diag.New(cmd.ErrOrStderr())
 			out, bw := newOutput(cmd)
 			stdin := cmd.InOrStdin()
-			closed := false
 
-			oldBR, oldFormat, oldClose, err := openSide(args[0], stdin)
-			if err != nil {
-				d.Error(diag.Path(args[0]), "can't read: "+readError(err))
-			} else {
-				defer oldClose.Close()
-				if oldFormat.Kind == input.Other {
-					d.Error(diag.Path(args[0]), "neither a .nessus scan nor JSON Lines")
-				} else if !v.ReadOld(out, args[0], oldBR, oldFormat, d) {
-					closed = true
-				}
-			}
-			if d.Failed() || closed {
+			// Problems reported while reading one side do not stop the
+			// other, as in Rust; only a broken-off input or a closed output
+			// does.
+			if !readDiffSide(args[0], stdin, d, func(br *bufio.Reader, format input.Format) bool {
+				return v.ReadOld(out, args[0], br, format, d)
+			}) {
 				return finishProblems(out, bw, d)
 			}
-
-			newBR, newFormat, newClose, err := openSide(args[1], stdin)
-			if err != nil {
-				d.Error(diag.Path(args[1]), "can't read: "+readError(err))
-			} else {
-				defer newClose.Close()
-				if newFormat.Kind == input.Other {
-					d.Error(diag.Path(args[1]), "neither a .nessus scan nor JSON Lines")
-				} else if !v.ReadNew(out, args[1], newBR, newFormat, d) {
-					closed = true
-				}
-			}
-			if d.Failed() || closed {
+			if !readDiffSide(args[1], stdin, d, func(br *bufio.Reader, format input.Format) bool {
+				return v.ReadNew(out, args[1], br, format, d)
+			}) {
 				return finishProblems(out, bw, d)
 			}
 			v.Finish(out)
@@ -240,17 +223,24 @@ func finishProblems(out *trackedWriter, bw *bufio.Writer, d *diag.Diag) error {
 	return finish(out, bw, d)
 }
 
-// openSide opens one side of a diff: a file, or the shared stdin.
-func openSide(name string, stdin io.Reader) (*bufio.Reader, input.Format, io.Closer, error) {
+// readDiffSide opens and reads one side of a diff: a file, or the shared
+// stdin. It returns false when that side could not be read to the end.
+func readDiffSide(name string, stdin io.Reader, d *diag.Diag, read func(*bufio.Reader, input.Format) bool) bool {
 	src, err := input.Open(name, stdin)
 	if err != nil {
-		return nil, input.Format{}, nil, err
+		d.Error(diag.Path(name), "can't read: "+readError(err))
+		return false
 	}
+	defer src.Close()
 	br := bufio.NewReaderSize(src, 64<<10)
 	format, err := input.Sniff(br)
 	if err != nil {
-		src.Close()
-		return nil, input.Format{}, nil, err
+		d.Error(diag.Path(name), "can't read: "+readError(err))
+		return false
 	}
-	return br, format, src, nil
+	if format.Kind == input.Other {
+		d.Error(diag.Path(name), "neither a .nessus scan nor JSON Lines")
+		return false
+	}
+	return read(br, format)
 }

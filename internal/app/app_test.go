@@ -17,9 +17,12 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
-	root := filepath.Clean(filepath.Join(wd, "..", ".."))
-	if err := os.Chdir(root); err != nil {
-		panic(err)
+	// A child helper process may already start at the repository root.
+	if _, err := os.Stat(filepath.Join(wd, "testdata", "scans")); err != nil {
+		root := filepath.Clean(filepath.Join(wd, "..", ".."))
+		if err := os.Chdir(root); err != nil {
+			panic(err)
+		}
 	}
 	code := m.Run()
 	_ = os.Chdir(wd)
