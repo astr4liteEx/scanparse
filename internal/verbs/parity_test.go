@@ -51,7 +51,7 @@ func runInProcess(c sourceCase) outcome {
 	var ok bool
 	switch c.verb {
 	case "results":
-		ok = Results(&stdout, c.path, bytes.NewReader(c.content), nessus.Options{Output: c.output, MinSeverity: c.min}, d)
+		ok = Results(&stdout, c.path, bytes.NewReader(c.content), nessus.Options{Output: c.output, MinSeverity: c.min}, d, true)
 	case "hosts":
 		ok = Hosts(&stdout, c.path, bytes.NewReader(c.content), d)
 	case "scan":

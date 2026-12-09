@@ -73,7 +73,7 @@ jq -n --arg re "$re" --arg f "$flags" '"" | test($re; $f)' >/dev/null 2>&1 || fa
 prog="$LIB"' lines("'"$NAME"'"; if .rec.kind == "nessus-result" then select(.rec | found($re; $f; $in)) | .raw else .raw end)'
 run() { jq -nrR -L "$DIR" --arg re "$re" --arg f "$flags" --argjson in "$in" "$prog"; }
 if ((${#files[@]})); then
-	"${NESSIE_BIN:-nessie}" results --output -- "${files[@]}" | run
+	"${NESSIE_BIN:-nessie}" results --raw --output -- "${files[@]}" | run
 else
 	[[ -t 0 ]] && fail 2 "no input: name a scan, or pipe records in"
 	run

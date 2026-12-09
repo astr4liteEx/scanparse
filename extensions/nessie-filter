@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# nessie-filter: keep the nessus-result records that match. Part of nessie
-# (https://github.com/astr4liteEx/nessie); needs bash and jq 1.7 or later.
+# nessie-filter: keep the observations (or nessus-result records) that
+# match. Part of nessie (https://github.com/astr4liteEx/nessie); needs bash
+# and jq 1.7 or later.
 set -uo pipefail
 VERSION=0.0.0-dev # release.sh stamps the release's version
 NAME=nessie-filter
@@ -9,32 +10,35 @@ LIB='include "nessie";' # release.sh inlines extensions/nessie.jq here
 
 describe() {
 	cat <<EOF
-{"summary":"Keep the Results that match: by plugin, family, Host, port, CVE, severity or a jq test","usage":"nessie filter [flags] [scan.nessus...] (or a results stream on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source","filter"]}
+{"summary":"Keep the observations that match: by check, family, host, port, CVE, severity or a jq test","usage":"nessie filter [flags] [scan.nessus...] (or an observations stream on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source","filter"]}
 EOF
 }
 
 usage() {
 	cat <<'EOF'
-Keep the Results that match: by plugin, family, Host, port, CVE, severity or a jq test
+Keep the observations that match: by check, family, host, port, CVE,
+severity or a jq test
 
-Usage: nessie filter [flags] [scan.nessus...]   (or a results stream on stdin)
+Usage: nessie filter [flags] [scan.nessus...]   (or an observations or
+       nessus-result stream on stdin)
 
 Flags (each takes a comma list matched with OR; flags combine with AND):
-  --plugin-id <ids>       Nessus plugin IDs
-  --family <names>        plugin families (ignoring case)
-  --host <hosts>          a Host's name, ip or fqdn, or an IPv4 CIDR its ip is in
-  --port <ports>          ports
-  --protocol <names>      tcp, udp, icmp
-  --cve <ids>             CVE IDs in the Result's cve elements
+  --check-id <ids>        scanner check IDs, such as Nessus plugin IDs
+  --family <names>        Nessus plugin families (ignoring case; raw only)
+  --host <hosts>          a target's name, ip or fqdn, or an IPv4 CIDR its ip is in
+  --port <ports>          target ports
+  --protocol <names>      tcp, udp
+  --cve <ids>             CVE IDs the check reports
   --min-severity <sev>    severity at least this: info, low, medium, high, critical, or 0-4
   --max-severity <sev>    severity at most this
-  --exploit-available     only Results whose exploit_available is true
-  --where <jq>            a jq expression run on each Result; kept when true
-  --output                with scans, include plugin_output
+  --exploit-available     only Results whose exploit_available is true (raw only)
+  --where <jq>            a jq expression run on each observation; kept when true
+  --raw                   read scans as lossless nessus-result records
+  --output                with scans, include evidence (plugin_output)
   -h, --help              Show this help
 
-Other kinds of record, Items included, pass through unchanged: filter
-Results before nessie items. Malformed lines are reported and dropped.
+Other kinds of record, Items included, pass through unchanged. Malformed
+lines are reported and dropped.
 EOF
 }
 
@@ -61,7 +65,7 @@ list() { # flag value pattern: a comma list of items matching pattern, as a JSON
 	printf '%s\n' "${out[@]}" | jq -R . | jq -sc .
 }
 
-declare -A c=([plugin_id]='[]' [family]='[]' [host]='[]' [port]='[]' [protocol]='[]' [cve]='[]' [min_severity]=null [max_severity]=null [exploit_available]=false)
+declare -A c=([check_id]='[]' [family]='[]' [host]='[]' [port]='[]' [protocol]='[]' [cve]='[]' [min_severity]=null [max_severity]=null [exploit_available]=false)
 where=true
 results_flags=()
 files=()
@@ -78,9 +82,10 @@ while (($#)); do
 	--describe) describe; exit 0 ;;
 	-h | --help) usage; exit 0 ;;
 	--exploit-available) c[exploit_available]=true; shift; continue ;;
+	--raw) results_flags+=(--raw); shift; continue ;;
 	--output) results_flags+=(--output); shift; continue ;;
 	--) shift; files+=("$@"); break ;;
-	--plugin-id | --family | --host | --port | --protocol | --cve | --min-severity | --max-severity | --where)
+	--check-id | --family | --host | --port | --protocol | --cve | --min-severity | --max-severity | --where)
 		(($# >= 2)) || fail 2 "$arg needs a value"
 		val=$2
 		shift 2
@@ -89,7 +94,7 @@ while (($#)); do
 	*) files+=("$arg"); shift; continue ;;
 	esac
 	case $arg in
-	--plugin-id) c[plugin_id]=$(list "$arg" "$val" "$num" | jq -c 'map(tonumber)') || exit ;;
+	--check-id) c[check_id]=$(list "$arg" "$val" '[A-Za-z0-9._:-]+') || exit ;;
 	--port) c[port]=$(list "$arg" "$val" "$num" | jq -c 'map(tonumber)') || exit ;;
 	--family) c[family]=$(list "$arg" "$val" '.+') || exit ;;
 	--host) c[host]=$(list "$arg" "$val" '[^ ]+') || exit ;;
@@ -109,7 +114,10 @@ done
 
 need_jq
 config=$(for k in "${!c[@]}"; do printf '{"%s":%s}\n' "$k" "${c[$k]}"; done | jq -sc add)
-prog="$LIB"' lines("'"$NAME"'"; if .rec.kind == "nessus-result" then select(.rec | matches($c) and ('"$where"')) | .raw else .raw end)'
+prog="$LIB"' lines("'"$NAME"'"; if .rec.kind == "observation" or .rec.kind == "nessus-result" then
+  (.rec | as_observation) as $o
+  | select(($o | matches_observation($c)) and ($o | ('"$where"'))) | .raw
+else .raw end)'
 jq -n -L "$DIR" "$LIB def __check: ($where); empty" >/dev/null 2>&1 || fail 2 "--where: not a jq expression: $where"
 
 if ((${#files[@]})); then

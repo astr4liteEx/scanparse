@@ -42,7 +42,8 @@ func TestRustParityStreams(t *testing.T) {
 
 	check := func(name string, stdin []byte, args ...string) {
 		t.Helper()
-		cmd := exec.Command(rust, args...)
+		rustArgs := withoutRaw(args)
+		cmd := exec.Command(rust, rustArgs...)
 		cmd.Dir = root
 		cmd.Stdin = bytes.NewReader(stdin)
 		var wantOut, wantErr bytes.Buffer
@@ -60,20 +61,31 @@ func TestRustParityStreams(t *testing.T) {
 				name, got.code, got.stderr, tail(got.stdout), wantCode, wantErr.String(), tail(wantOut.String()))
 		}
 	}
-	check("items-stream", pro, "items")
-	check("items-stream-output", pro, "items", "--output")
-	check("merge-stream", pro, "merge")
-	check("diff-stream-old", old, "diff", "-", "testdata/scans/retest-new.nessus")
-	check("diff-stream-new", newer, "diff", "testdata/scans/retest-old.nessus", "-")
+	check("items-stream", pro, "items", "--raw")
+	check("items-stream-output", pro, "items", "--raw", "--output")
+	check("merge-stream", pro, "merge", "--raw")
+	check("diff-stream-old", old, "diff", "--raw", "-", "testdata/scans/retest-new.nessus")
+	check("diff-stream-new", newer, "diff", "--raw", "testdata/scans/retest-old.nessus", "-")
 	// Malformed lines are not compared: Go's JSON parser words its errors
 	// differently from serde_json (decisions/5.2.md); the ported unit tests
 	// check their prefix and line numbers.
-	check("items-pro", nil, "items", "testdata/scans/pro-10.nessus")
-	check("items-output-two", nil, "items", "--output", "testdata/scans/pro-10.nessus", "testdata/scans/pro-5.nessus")
-	check("items-min-severity", nil, "items", "--min-severity", "3", "testdata/scans/pro-10.nessus")
-	check("merge-retest", nil, "merge", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus")
-	check("diff-retest", nil, "diff", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus")
-	check("diff-output-retest", nil, "diff", "--output", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus")
+	check("items-pro", nil, "items", "--raw", "testdata/scans/pro-10.nessus")
+	check("items-output-two", nil, "items", "--raw", "--output", "testdata/scans/pro-10.nessus", "testdata/scans/pro-5.nessus")
+	check("items-min-severity", nil, "items", "--raw", "--min-severity", "3", "testdata/scans/pro-10.nessus")
+	check("merge-retest", nil, "merge", "--raw", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus")
+	check("diff-retest", nil, "diff", "--raw", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus")
+	check("diff-output-retest", nil, "diff", "--raw", "--output", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus")
+}
+
+// withoutRaw drops --raw, which only the Go command knows.
+func withoutRaw(args []string) []string {
+	out := make([]string, 0, len(args))
+	for _, a := range args {
+		if a != "--raw" {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func TestRustParityCommands(t *testing.T) {
@@ -144,7 +156,11 @@ func TestRustParityCommands(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := runInvoke(t, stdin, args...)
+			goArgs := args
+			if args[0] == "results" {
+				goArgs = append([]string{"results", "--raw"}, args[1:]...)
+			}
+			got := runInvoke(t, stdin, goArgs...)
 			if got.code != wantCode || got.stdout != wantOut.String() || got.stderr != wantErr.String() {
 				t.Errorf("differs from Rust\n--- got code=%d stderr=%q\n%s\n--- want code=%d stderr=%q\n%s",
 					got.code, got.stderr, tail(got.stdout), wantCode, wantErr.String(), tail(wantOut.String()))

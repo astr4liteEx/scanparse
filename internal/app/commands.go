@@ -24,11 +24,12 @@ type source func(w io.Writer, path string, src io.Reader, d *diag.Diag)
 // resultsCommand is `nessie results`: one nessus-result per ReportItem.
 func resultsCommand() *cobra.Command {
 	var output bool
+	var raw bool
 	var minSeverity string
 	cmd := &cobra.Command{
 		Use:         "results [<scan.nessus>...]",
-		Short:       "Emit one record per Result in .nessus scans",
-		Example:     "nessie results [--output] [--min-severity S] <scan.nessus>... | -",
+		Short:       "Emit one observation per Result, or a lossless nessus-result with --raw",
+		Example:     "nessie results [--raw] [--output] [--min-severity S] <scan.nessus>... | -",
 		Annotations: sourceAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts := nessus.Options{Output: output}
@@ -40,11 +41,12 @@ func resultsCommand() *cobra.Command {
 				opts.MinSeverity = &sev
 			}
 			return runSources(cmd, args, "results", func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
-				verbs.Results(w, path, src, opts, d)
+				verbs.Results(w, path, src, opts, d, raw)
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output")
+	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output (evidence)")
+	cmd.Flags().BoolVar(&raw, "raw", false, "Emit the lossless nessus-result records instead of observations")
 	cmd.Flags().StringVar(&minSeverity, "min-severity", "",
 		"Drop Results below severity S while parsing: info, low, medium, high, critical (or 0-4)")
 	return cmd

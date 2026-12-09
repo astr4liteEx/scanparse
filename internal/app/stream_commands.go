@@ -20,18 +20,19 @@ import (
 // itemsCommand is `nessie items`: Results grouped by Nessus plugin.
 func itemsCommand() *cobra.Command {
 	var output bool
+	var raw bool
 	var minSeverity string
 	cmd := &cobra.Command{
 		Use:         "items [<scan.nessus|results.jsonl>...]",
-		Short:       "Group Results by Nessus plugin",
-		Example:     "nessie items [--output] [--min-severity S] [<scan.nessus>... | -]",
+		Short:       "Group observations by scanner and check_id",
+		Example:     "nessie items [--raw] [--output] [--min-severity S] [<scan.nessus>... | -]",
 		Annotations: streamAnnotations(ckrecord.RoleSource + "," + ckrecord.RoleFilter),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts, err := streamOptions(cmd, "items", output, minSeverity)
 			if err != nil {
 				return err
 			}
-			v := verbs.NewItems(opts)
+			v := verbs.NewItems(opts, raw)
 			m := newMixedRun(cmd, "items")
 			if err := m.read(args, v.Read); err != nil {
 				return err
@@ -39,7 +40,8 @@ func itemsCommand() *cobra.Command {
 			return m.finish(func(w io.Writer, d *diag.Diag) bool { return v.Write(w, d) })
 		},
 	}
-	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output")
+	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output (evidence)")
+	cmd.Flags().BoolVar(&raw, "raw", false, "Read and write lossless nessus-result records")
 	cmd.Flags().StringVar(&minSeverity, "min-severity", "",
 		"Drop Results below severity S while parsing: info, low, medium, high, critical (or 0-4)")
 	return cmd
@@ -48,18 +50,19 @@ func itemsCommand() *cobra.Command {
 // mergeCommand is `nessie merge`: the later scan wins the whole record.
 func mergeCommand() *cobra.Command {
 	var output bool
+	var raw bool
 	var minSeverity string
 	cmd := &cobra.Command{
 		Use:         "merge [<scan.nessus|results.jsonl>...]",
-		Short:       "Merge scans or Result streams; the later input wins",
-		Example:     "nessie merge [--output] [--min-severity S] [<scan.nessus|results.jsonl>... | -]",
+		Short:       "Merge scans or observation streams; the later input wins",
+		Example:     "nessie merge [--raw] [--output] [--min-severity S] [<scan.nessus|results.jsonl>... | -]",
 		Annotations: streamAnnotations(ckrecord.RoleSource + "," + ckrecord.RoleFilter),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts, err := streamOptions(cmd, "merge", output, minSeverity)
 			if err != nil {
 				return err
 			}
-			v := verbs.NewMerge(opts)
+			v := verbs.NewMerge(opts, raw)
 			m := newMixedRun(cmd, "merge")
 			if err := m.read(args, v.Read); err != nil {
 				return err
@@ -67,7 +70,8 @@ func mergeCommand() *cobra.Command {
 			return m.finish(func(w io.Writer, _ *diag.Diag) bool { return v.Write(w) })
 		},
 	}
-	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output")
+	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output (evidence)")
+	cmd.Flags().BoolVar(&raw, "raw", false, "Read and write lossless nessus-result records")
 	cmd.Flags().StringVar(&minSeverity, "min-severity", "",
 		"Drop Results below severity S while parsing: info, low, medium, high, critical (or 0-4)")
 	return cmd
@@ -77,11 +81,12 @@ func mergeCommand() *cobra.Command {
 // present or host-missing.
 func diffCommand() *cobra.Command {
 	var output bool
+	var raw bool
 	var minSeverity string
 	cmd := &cobra.Command{
 		Use:         "diff <old> <new>",
-		Short:       "Compare two scans: new, fixed, present and host-missing Results",
-		Example:     "nessie diff [--output] [--min-severity S] <old> <new>",
+		Short:       "Compare two scans: new, fixed, present and host-missing results",
+		Example:     "nessie diff [--raw] [--output] [--min-severity S] <old> <new>",
 		Annotations: streamAnnotations(ckrecord.RoleSource),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts, err := streamOptions(cmd, "diff", output, minSeverity)
@@ -94,7 +99,7 @@ func diffCommand() *cobra.Command {
 			if args[0] == "-" && args[1] == "-" {
 				return cli.Usagef("diff: stdin can be read once: give - at most once")
 			}
-			v := verbs.NewDiff(opts)
+			v := verbs.NewDiff(opts, raw)
 			d := diag.New(cmd.ErrOrStderr())
 			out, bw := newOutput(cmd)
 			stdin := cmd.InOrStdin()
@@ -116,7 +121,8 @@ func diffCommand() *cobra.Command {
 			return finishProblems(out, bw, d)
 		},
 	}
-	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output")
+	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output (evidence)")
+	cmd.Flags().BoolVar(&raw, "raw", false, "Read and write lossless nessus-result records")
 	cmd.Flags().StringVar(&minSeverity, "min-severity", "",
 		"Drop Results below severity S while parsing: info, low, medium, high, critical (or 0-4)")
 	return cmd

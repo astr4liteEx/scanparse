@@ -8,19 +8,22 @@ import (
 	"io"
 	"strings"
 
+	ckrecord "github.com/astr4liteEx/chainkit/record"
+
 	"github.com/astr4liteEx/nessie/internal/diag"
 	"github.com/astr4liteEx/nessie/internal/nessus"
 	"github.com/astr4liteEx/nessie/internal/record"
+	"github.com/astr4liteEx/nessie/internal/shared"
 )
 
 const outputBuffer = 64 << 10
 
-// Results writes one nessus-result per ReportItem. It returns false when the
-// scan was refused or broken off; diagnostic text and problem records are the
-// caller's to write.
-func Results(w io.Writer, path string, src io.Reader, opts nessus.Options, d *diag.Diag) bool {
+// Results writes one observation per ReportItem, or one lossless
+// nessus-result with raw. It returns false when the scan was refused or
+// broken off; diagnostic text and problem records are the caller's to write.
+func Results(w io.Writer, path string, src io.Reader, opts nessus.Options, d *diag.Diag, raw bool) bool {
 	bw := bufio.NewWriterSize(w, outputBuffer)
-	out := &resultsOut{w: bw, file: path}
+	out := &resultsOut{w: bw, file: path, raw: raw}
 	ok := nessus.Parse(src, path, opts, out, d)
 	_ = bw.Flush()
 	return ok
@@ -30,6 +33,7 @@ type resultsOut struct {
 	nessus.Noop
 	w      *bufio.Writer
 	file   string
+	raw    bool
 	scan   record.Scan
 	host   record.Host
 	buf    []byte
@@ -48,12 +52,22 @@ func (o *resultsOut) Item(_ *nessus.Host, it nessus.ReportItem) {
 	if o.closed {
 		return
 	}
-	o.buf = record.AppendResult(o.buf[:0], o.scan, o.host, it)
-	o.buf = append(o.buf, '\n')
-	if _, err := o.w.Write(o.buf); err != nil {
+	if o.raw {
+		o.buf = record.AppendResult(o.buf[:0], o.scan, o.host, it)
+		o.buf = append(o.buf, '\n')
+		if _, err := o.w.Write(o.buf); err != nil {
+			o.closed = true
+		}
+		return
+	}
+	obs := shared.FromResult(record.ScanValue(o.scan), record.HostValue(o.host), it, itemOutput(it))
+	if err := ckrecord.Emit(o.w, obs); err != nil {
 		o.closed = true
 	}
 }
+
+// itemOutput reports whether the parser kept plugin_output for this Result.
+func itemOutput(it nessus.ReportItem) bool { return it.PluginOutput != nil }
 
 func (o *resultsOut) Stop() bool { return o.closed }
 

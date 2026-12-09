@@ -50,6 +50,56 @@ def host_is($v):
     or (((.fqdn // "") | ascii_downcase | rtrimstr(".")) == ($v | ascii_downcase | rtrimstr(".")) and $v != "")
   end;
 
+# A lossless nessus-result's shared view, enough for filter and search.
+def nessus_observation:
+  ({host: (.host.fqdn // .host.ip // .host.name // "")}
+   + (if .host.ip then {ip: .host.ip} else {} end)
+   + (if (.port // 0) > 0 then {port: .port} else {} end)
+   + (if (.protocol == "tcp" or .protocol == "udp") then {protocol: .protocol} else {} end)) as $target
+  | {kind: "observation", scanner: "nessus",
+     check_id: (.plugin_id | tostring), title: .plugin_name,
+     severity: (["info", "low", "medium", "high", "critical"][.severity]),
+     target: $target,
+     cve: (.elements.cve // []),
+     family: (.plugin_family // ""),
+     exploit_available: (((.elements.exploit_available // [])[0]) == "true"),
+     evidence: (.plugin_output // null)};
+
+# The shared view of either kind; other kinds are left alone.
+def as_observation:
+  if .kind == "observation" then .
+  elif .kind == "nessus-result" then nessus_observation
+  else . end;
+
+# A shared target matches a --host value: target.host or target.ip equal,
+# fqdn ignoring case and a trailing dot, or an IPv4 CIDR containing ip.
+def target_host_is($v):
+  . as $t
+  | if ($v | contains("/")) then in_cidr(($t.ip // $t.host); $v)
+    else ($t.host == $v or $t.ip == $v
+      or (((($t.host // "") | ascii_downcase | rtrimstr(".")) == ($v | ascii_downcase | rtrimstr("."))) and $v != ""))
+    end;
+
+# A severity name as Nessus's 0-4; numbers pass through.
+def severity_rank:
+  if type == "number" then .
+  elif type == "string" then ({"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}[.] // null)
+  else null end;
+
+# filter's test on a shared observation. $c holds the flags, each a list
+# (OR within a list); the flags given must all match (AND across flags).
+def matches_observation($c):
+  . as $r
+  | ($c.check_id | length == 0 or any(.[]; . == $r.check_id))
+  and ($c.family | length == 0 or any(.[]; ascii_downcase == (($r.family // "") | ascii_downcase)))
+  and ($c.host | length == 0 or any(.[]; . as $h | $r.target | target_host_is($h)))
+  and ($c.port | length == 0 or any(.[]; . == ($r.target.port // 0)))
+  and ($c.protocol | length == 0 or any(.[]; ascii_downcase == (($r.target.protocol // "") | ascii_downcase)))
+  and ($c.cve | length == 0 or any(.[] | ascii_upcase; . as $v | any(($r.cve // [])[]; ascii_upcase == $v)))
+  and ($c.min_severity == null or (($r.severity | severity_rank) != null and ($r.severity | severity_rank) >= $c.min_severity))
+  and ($c.max_severity == null or (($r.severity | severity_rank) != null and ($r.severity | severity_rank) <= $c.max_severity))
+  and ($c.exploit_available | not or (($r.exploit_available // false)));
+
 # filter's test. $c holds the flags, each a list (OR within a list); the
 # flags given must all match (AND across flags).
 def matches($c):

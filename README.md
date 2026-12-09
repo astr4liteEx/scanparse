@@ -20,7 +20,7 @@ nessie turns a Nessus `.nessus` export into one JSON record per line, for jq and
 ## Features
 
 - **Streaming:** a 400 MB scan converts in seconds at flat memory. The Policy section, often most of the file, is skipped without being read into memory.
-- **Lossless:** every ReportItem element is kept in `elements`, plugin output is opt-in with `--output`, and records of other kinds pass through untouched.
+- **Shared by default:** `results` emits scanner-neutral `observation` records for the rest of the chain. `--raw` keeps the lossless `nessus-result` stream, where every ReportItem element stays in `elements` and plugin output is opt-in with `--output`.
 - **Chainable:** JSON Lines, `--describe` for every verb, and exit codes that tell problems from usage errors. It doubles as an [rpt](https://github.com/astr4liteEx/rpt) plugin.
 - **Scan to scan:** `merge` de-duplicates scans of the same network, and `diff` marks each Result new, fixed, still present or on a Host that wasn't scanned.
 - **Extensible:** any `nessie-<verb>` on `PATH` runs as `nessie <verb>`. The starters (`services`, `filter`, `search`, `scope`) are bash and jq.
@@ -66,7 +66,7 @@ go install github.com/astr4liteEx/nessie/cmd/nessie@v0.1.0
 ```sh
 nessie scan scan.nessus                      # what the scan is: names, versions, counts
 nessie items --min-severity medium scan.nessus    # medium and above, one row per Nessus plugin
-nessie results scan.nessus | jq -c 'select(.severity >= 3)' | nessie items
+nessie results scan.nessus | jq -c 'select(.severity == "critical")' | nessie items
 ```
 
 Each command writes JSON Lines. Terminal tables and `--plain` belong to the
@@ -83,23 +83,23 @@ nessie <verb> [flags] [scan.nessus...]
 
 | Verb | Reads | Emits |
 | --- | --- | --- |
-| `results` | scans | one `nessus-result` per ReportItem: the base stream |
+| `results` | scans | one `observation` per Result (`nessus-result` with `--raw`): the base stream |
 | `hosts` | scans | one `nessus-host` per ReportHost, every HostProperties tag and its Result counts |
 | `scan` | scans | one `nessus-scan` per file: names, server preferences, counts, Nessus and feed versions |
-| `items` | scans or results | one `nessus-item` per Nessus plugin, with each Host and its endpoints |
-| `merge` | scans or results | Results de-duplicated across scans, the later scan winning |
-| `diff <old> <new>` | scans or results | each Result marked `new`, `present` (with what `changed`), `fixed` or `host-missing` |
+| `items` | scans or results | observations grouped by scanner and `check_id` (`nessus-item` with `--raw`) |
+| `merge` | scans or results | observations de-duplicated across scans, the later scan winning (`nessus-result` with `--raw`) |
+| `diff <old> <new>` | scans or results | each observation marked `new`, `present` (with what `changed`), `fixed` or `host-missing`; `--raw` marks lossless Results |
 | `help [verb]` | | the built-ins and the extensions on `PATH` |
 | `version` | | nessie's version and its record schema versions |
 
-Inputs are files, or stdin when none are named (`-` names it once). A scan and a results stream are told apart by their first byte, so `items`, `merge` and `diff` take either. There is no decompression: pipe it in.
+Inputs are files, or stdin when none are named (`-` names it once). A scan and a JSON Lines stream are told apart by their first byte, so `items`, `merge` and `diff` take either; a stream may mix `observation` and `nessus-result` records. There is no decompression: pipe it in.
 
 ```sh
 zcat scan.nessus.gz | nessie results
 unzip -p export.zip scan.nessus | nessie scan
 ```
 
-**Flags.** `--output` adds each Result's `plugin_output` (on `results`, `items`, `merge` and `diff`). `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
+**Flags.** `--raw` reads and writes the lossless scanner kinds instead of observations. `--output` adds each Result's `plugin_output`, or an observation's `evidence`. `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
 
 **Exit codes.** 0 when all went well; 1 when the input had problems, reported on stderr with file and line while nessie carries on with the next record or file; 2 for usage errors. Input errors also appear as error-level `problem` records after the good records. `diff` exits 0 whatever changed: test its output with `jq -e`.
 
@@ -116,14 +116,14 @@ unzip -p export.zip scan.nessus | nessie scan
 
 ```sh
 set -o pipefail
-nessie results --output scan.nessus | jq -c 'select(.plugin_id == 22869)' > inventory.jsonl
+nessie results --raw --output scan.nessus | jq -c 'select(.plugin_id == 22869)' > inventory.jsonl
 ```
 
-For a large scan you'll query more than once, convert it once and work from the file: `nessie results --output scan.nessus > scan.jsonl`.
+For a large scan you'll query more than once, convert it once and work from the file: `nessie results --raw --output scan.nessus > scan.jsonl`.
 
 ## Records
 
-Every record has `kind` and `schema_version`; the schemas are in [`schema/`](schema). A `nessus-result` looks like this (trimmed):
+Every record has `kind` and `schema_version`. The shared kinds are defined in chainkit's `schema/`; nessie's lossless kinds are in [`schema/`](schema). A `nessus-result` looks like this (trimmed):
 
 ```json
 {"kind":"nessus-result","schema_version":1,
@@ -151,7 +151,7 @@ xmllint --xpath 'string(//ReportItem[@pluginID="19506"]/plugin_output)' scan.nes
 
 `nessie <verb>` runs a built-in if there is one, otherwise the first `nessie-<verb>` on `PATH`, with the same arguments, stdin and stdout, and `NESSIE_BIN` set to nessie's own path. `nessie help` lists them all. The protocol is [rpt's](https://github.com/astr4liteEx/rpt/blob/main/docs/plugin-protocol.md). Drawing record extensions as tables on a terminal follows in step 5.5.
 
-The starters take scans (read through `nessie results`) or a results stream:
+The starters take scans (read through `nessie results`) or a results stream; `filter` matches observations by default, and the others use `--raw`:
 
 | Extension | What it does |
 | --- | --- |
@@ -178,7 +178,7 @@ nessie services scan.nessus \
 Every CVE in a scan, once:
 
 ```sh
-nessie results scan.nessus | jq -r '.elements.cve[]?' | sort -u
+nessie results --raw scan.nessus | jq -r '.elements.cve[]?' | sort -u
 ```
 
 Hosts and their operating system:

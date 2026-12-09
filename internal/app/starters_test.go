@@ -100,7 +100,7 @@ func TestStarterExtensionGoldens(t *testing.T) {
 		{"services-two-scans", []string{"services", pro10, "testdata/scans/compliance.nessus", "testdata/scans/edge-identity.nessus"}},
 		{"scope-two-scans", []string{"scope", pro10, "testdata/scans/edge-identity.nessus"}},
 		{"filter-host-severity", []string{"filter", "--host", "192.0.2.0/30,192.0.2.20", "--min-severity", "2", pro10}},
-		{"filter-cve-where", []string{"filter", "--cve", "cve-2026-0001", "--where", ".port > 0", pro10}},
+		{"filter-cve-where", []string{"filter", "--cve", "cve-2026-0001", "--where", ".target.port > 0", pro10}},
 		{"search-ignore-case", []string{"search", "-i", "SELF-SIGNED", pro10}},
 		{"search-in-cve", []string{"search", "--in", "cve", "CVE-2026-000[12]", pro10}},
 	} {
@@ -130,7 +130,7 @@ func TestStarterExtensionsReadAStreamLikeAScan(t *testing.T) {
 	if !haveJQ() {
 		t.Skip("the starter extensions need jq 1.7 or later")
 	}
-	stream := runStarter(t, nil, "results", "--output", pro10).stdout
+	stream := runStarter(t, nil, "results", "--raw", "--output", pro10).stdout
 	for _, verb := range []string{"services", "scope"} {
 		fromStream := runStarter(t, []byte(stream), verb)
 		fromScan := runStarter(t, nil, verb, pro10)
@@ -149,8 +149,8 @@ func TestStarterFiltersPassOtherKindsAndReportBadLines(t *testing.T) {
 		t.Skip("the starter extensions need jq 1.7 or later")
 	}
 	finding := `{"kind":"finding","title":"caf\u00e9",  "n":1.0}`
-	input := finding + "\nnot json\n\n[1]\n" + runStarter(t, nil, "results", pro10).stdout
-	for _, args := range [][]string{{"filter", "--plugin-id", "57582"}, {"search", "Self-Signed"}} {
+	input := finding + "\nnot json\n\n[1]\n" + runStarter(t, nil, "results", "--raw", pro10).stdout
+	for _, args := range [][]string{{"filter", "--check-id", "57582"}, {"search", "Self-Signed"}} {
 		got := runStarter(t, []byte(input), args...)
 		if got.code != 1 {
 			t.Errorf("%v exit = %d, stderr = %q", args, got.code, got.stderr)
@@ -184,7 +184,7 @@ func TestStarterScopeAndServicesPreserveUpstreamProblems(t *testing.T) {
 	}
 	errorRecord := `  {"kind":"problem", "level":"error", "message":"caf\u00e9", "n":1.0}  `
 	warning := `{"level":"warning","kind":"problem","extra":{"x":1.00}}`
-	results := runStarter(t, nil, "results", pro10).stdout
+	results := runStarter(t, nil, "results", "--raw", pro10).stdout
 	input := errorRecord + "\n{\"kind\":\"other\"}\n" + results + warning + "\n" + errorRecord + "\n"
 	for _, verb := range []string{"scope", "services"} {
 		onlyProblems := runStarter(t, []byte(errorRecord+"\n"+warning+"\n"+errorRecord+"\n"), verb)
@@ -231,7 +231,7 @@ func TestStarterMalformedLinesFollowGoodOutput(t *testing.T) {
 	if !haveJQ() {
 		t.Skip("the starter extensions need jq 1.7 or later")
 	}
-	results := runStarter(t, nil, "results", pro10).stdout
+	results := runStarter(t, nil, "results", "--raw", pro10).stdout
 	first := firstLine(results)
 	rest := strings.TrimPrefix(results, first+"\n")
 	input := first + "\nnot json\n[1]\n" + rest

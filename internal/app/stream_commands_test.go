@@ -13,13 +13,13 @@ import (
 // streamCases are the Rust golden cases for items, merge and diff.
 func streamCases() []commandCase {
 	return []commandCase{
-		{"items-pro-10", []string{"items", "testdata/scans/pro-10.nessus"}},
-		{"items-output-pro-10", []string{"items", "--output", "testdata/scans/pro-10.nessus"}},
-		{"items-two-scans", []string{"items", "testdata/scans/pro-10.nessus", "testdata/scans/pro-5.nessus"}},
-		{"items-min-severity-pro-10", []string{"items", "--min-severity", "3", "testdata/scans/pro-10.nessus"}},
-		{"merge-retest", []string{"merge", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus"}},
-		{"diff-retest", []string{"diff", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus"}},
-		{"diff-output-retest", []string{"diff", "--output", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus"}},
+		{"items-pro-10", []string{"items", "--raw", "testdata/scans/pro-10.nessus"}},
+		{"items-output-pro-10", []string{"items", "--raw", "--output", "testdata/scans/pro-10.nessus"}},
+		{"items-two-scans", []string{"items", "--raw", "testdata/scans/pro-10.nessus", "testdata/scans/pro-5.nessus"}},
+		{"items-min-severity-pro-10", []string{"items", "--raw", "--min-severity", "3", "testdata/scans/pro-10.nessus"}},
+		{"merge-retest", []string{"merge", "--raw", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus"}},
+		{"diff-retest", []string{"diff", "--raw", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus"}},
+		{"diff-output-retest", []string{"diff", "--raw", "--output", "testdata/scans/retest-old.nessus", "testdata/scans/retest-new.nessus"}},
 	}
 }
 
@@ -75,7 +75,7 @@ func TestOtherKindsPassThroughAndBadLinesAreReported(t *testing.T) {
 	if lines[0] != "{\"kind\":\"finding\",\"title\":\"caf\\u00e9\",  \"n\":1.0}" {
 		t.Errorf("first line = %s", lines[0])
 	}
-	if !strings.Contains(lines[1], `"kind":"nessus-item"`) {
+	if !strings.Contains(lines[1], `"kind":"observation"`) {
 		t.Errorf("second line = %s", lines[1])
 	}
 	if !strings.Contains(got.stderr, "nessie: -:2: invalid JSON") {
@@ -89,6 +89,11 @@ func TestOtherKindsPassThroughAndBadLinesAreReported(t *testing.T) {
 func TestItemsDropsOutputFromAStreamWithoutTheFlag(t *testing.T) {
 	stream := runInvoke(t, nil, "results", "--output", "testdata/scans/pro-10.nessus")
 	got := runInvoke(t, []byte(stream.stdout), "items")
+	if strings.Contains(got.stdout, "evidence") {
+		t.Fatal("evidence survived without --output")
+	}
+	raw := runInvoke(t, nil, "results", "--raw", "--output", "testdata/scans/pro-10.nessus")
+	got = runInvoke(t, []byte(raw.stdout), "items", "--raw")
 	if strings.Contains(got.stdout, "plugin_output") {
 		t.Fatal("plugin_output survived without --output")
 	}
@@ -108,7 +113,7 @@ func TestAnItemOver16MiBIsSplitIntoPartsThatMergeBack(t *testing.T) {
 			`"plugin_name":"Software Enumeration (SSH)","plugin_family":"General",`+
 			`"elements":{"synopsis":["s"]},"plugin_output":%s}`+"\n", i, i, escaped)
 	}
-	got := runInvoke(t, []byte(stream.String()), "items", "--output")
+	got := runInvoke(t, []byte(stream.String()), "items", "--raw", "--output")
 	if got.code != 0 {
 		t.Fatalf("exit = %d, stderr=%q", got.code, got.stderr)
 	}
@@ -146,19 +151,19 @@ func TestDiffStatesOnTheRetestPair(t *testing.T) {
 	if got.code != 0 {
 		t.Fatalf("exit = %d, stderr=%q", got.code, got.stderr)
 	}
-	states := map[string]map[uint64]bool{}
-	changed := map[uint64][]string{}
+	states := map[string]map[string]bool{}
+	changed := map[string][]string{}
 	for _, line := range strings.Split(strings.TrimSuffix(got.stdout, "\n"), "\n") {
 		rec, err := jsonobj.ParseObject([]byte(line))
 		if err != nil {
 			t.Fatal(err)
 		}
-		id, _ := jsonobj.AsUint(mustGetApp(rec, "plugin_id"))
+		id, _ := jsonobj.AsString(mustGetApp(rec, "check_id"))
 		v, _ := rec.Get("diff")
 		d, _ := jsonobj.AsObject(v)
 		state, _ := jsonobj.AsString(mustGetApp(d, "state"))
 		if states[state] == nil {
-			states[state] = map[uint64]bool{}
+			states[state] = map[string]bool{}
 		}
 		states[state][id] = true
 		if cv, ok := d.Get("changed"); ok {
@@ -169,14 +174,14 @@ func TestDiffStatesOnTheRetestPair(t *testing.T) {
 			}
 		}
 	}
-	need := map[string]uint64{"present": 57582, "new": 10107, "fixed": 104743, "host-missing": 156899}
+	need := map[string]string{"present": "57582", "new": "10107", "fixed": "104743", "host-missing": "156899"}
 	for state, id := range need {
 		if !states[state][id] {
-			t.Errorf("%d is not %s: %v", id, state, states)
+			t.Errorf("%s is not %s: %v", id, state, states)
 		}
 	}
-	if strings.Join(changed[57582], ",") != "severity" {
-		t.Errorf("57582 changed = %v", changed[57582])
+	if strings.Join(changed["57582"], ",") != "severity" {
+		t.Errorf("57582 changed = %v", changed["57582"])
 	}
 }
 
@@ -187,8 +192,8 @@ func TestDiffWithOutputNamesAChangedOutput(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		id, _ := jsonobj.AsUint(mustGetApp(rec, "plugin_id"))
-		if id != 57582 {
+		id, _ := jsonobj.AsString(mustGetApp(rec, "check_id"))
+		if id != "57582" {
 			continue
 		}
 		v, _ := rec.Get("diff")
@@ -200,7 +205,7 @@ func TestDiffWithOutputNamesAChangedOutput(t *testing.T) {
 			s, _ := jsonobj.AsString(c)
 			names = append(names, s)
 		}
-		if strings.Join(names, ",") != "severity,plugin_output" {
+		if strings.Join(names, ",") != "severity,evidence" {
 			t.Fatalf("changed = %v", names)
 		}
 		return

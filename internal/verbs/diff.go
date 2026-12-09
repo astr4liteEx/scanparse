@@ -2,7 +2,12 @@ package verbs
 
 import (
 	"bufio"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"io"
+	"slices"
+
+	ckrecord "github.com/astr4liteEx/chainkit/record"
 
 	"github.com/astr4liteEx/nessie/internal/diag"
 	"github.com/astr4liteEx/nessie/internal/input"
@@ -10,14 +15,17 @@ import (
 	"github.com/astr4liteEx/nessie/internal/stream"
 )
 
-// compared is what diff can name, in this order.
-var compared = [...]string{"severity", "plugin_name", "elements", "plugin_output"}
+// comparedRaw is what a lossless diff can name, in this order.
+var comparedRaw = [...]string{"severity", "plugin_name", "elements", "plugin_output"}
 
-func changed(old, new *stream.Result) []string {
+// comparedShared is what a shared diff can name.
+var comparedShared = [...]string{"severity", "title", "cve", "cwe", "cvss", "evidence"}
+
+func changedRaw(old, new *jsonobj.Object) []string {
 	out := []string{}
-	for _, k := range compared {
-		a, aok := old.Obj.Get(k)
-		b, bok := new.Obj.Get(k)
+	for _, k := range comparedRaw {
+		a, aok := old.Get(k)
+		b, bok := new.Get(k)
 		if k == "plugin_output" && (!aok || !bok) {
 			continue
 		}
@@ -28,8 +36,43 @@ func changed(old, new *stream.Result) []string {
 	return out
 }
 
-func marked(r *stream.Result, state string, changes []string) *jsonobj.Object {
-	obj := r.Obj
+func changedShared(old, new *ckrecord.Observation) []string {
+	out := []string{}
+	if old.Severity != new.Severity {
+		out = append(out, "severity")
+	}
+	if old.Title != new.Title {
+		out = append(out, "title")
+	}
+	if !slices.Equal(old.CVE, new.CVE) {
+		out = append(out, "cve")
+	}
+	if !slices.Equal(old.CWE, new.CWE) {
+		out = append(out, "cwe")
+	}
+	if !sameCVSS(old.CVSS, new.CVSS) {
+		out = append(out, "cvss")
+	}
+	if old.Evidence != "" && new.Evidence != "" && old.Evidence != new.Evidence {
+		out = append(out, "evidence")
+	}
+	return out
+}
+
+func sameCVSS(a, b *ckrecord.CVSS) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	if a.Vector != b.Vector {
+		return false
+	}
+	if a.Score == nil || b.Score == nil {
+		return a.Score == nil && b.Score == nil
+	}
+	return *a.Score == *b.Score
+}
+
+func markedRaw(r *jsonobj.Object, state string, changes []string) *jsonobj.Object {
 	d := jsonobj.New()
 	d.Set("state", jsonobj.Str(state))
 	if changes != nil {
@@ -39,14 +82,35 @@ func marked(r *stream.Result, state string, changes []string) *jsonobj.Object {
 		}
 		d.Set("changed", a)
 	}
-	obj.Set("diff", d)
-	return obj
+	r.Set("diff", d)
+	return r
+}
+
+type diffMark struct {
+	State   string    `json:"state"`
+	Changed *[]string `json:"changed,omitempty"`
+}
+
+func markedShared(o *ckrecord.Observation, state string, changes []string) *ckrecord.Observation {
+	d := diffMark{State: state}
+	if changes != nil {
+		d.Changed = &changes
+	}
+	b, err := json.Marshal(d)
+	if err == nil {
+		if o.Extra == nil {
+			o.Extra = map[string]jsontext.Value{}
+		}
+		o.Extra["diff"] = jsontext.Value(b)
+	}
+	return o
 }
 
 // Diff compares two scans: each Result is marked new, fixed, present or
 // host-missing. The old side is held in memory, keyed; the new side streams.
 type Diff struct {
 	opts      stream.Options
+	raw       bool
 	hosts     *HostSet
 	old       []*stream.Result
 	oldHost   []int
@@ -55,9 +119,10 @@ type Diff struct {
 	closed    bool
 }
 
-// NewDiff returns the diff verb.
-func NewDiff(opts stream.Options) *Diff {
-	return &Diff{opts: opts, hosts: NewHostSet(), byKey: map[Key][]int{}, seenHosts: map[int]bool{}}
+// NewDiff returns the diff verb. With raw it writes lossless nessus-result
+// records; otherwise shared observations.
+func NewDiff(opts stream.Options, raw bool) *Diff {
+	return &Diff{opts: opts, raw: raw, hosts: NewHostSet(), byKey: map[Key][]int{}, seenHosts: map[int]bool{}}
 }
 
 // ReadOld reads and keys the old side, passing other records through.
@@ -69,7 +134,7 @@ func (v *Diff) ReadOld(w io.Writer, path string, src *bufio.Reader, format input
 		case stream.ResultEvent:
 			r := ev.Result
 			id := v.hosts.ID(r.Host())
-			key := Key{Host: id, PluginID: r.PluginID(), Port: r.Port(), Protocol: r.Str("protocol")}
+			key := KeyOf(v.hosts, r)
 			v.byKey[key] = append(v.byKey[key], len(v.old))
 			v.oldHost = append(v.oldHost, id)
 			v.old = append(v.old, r)
@@ -97,20 +162,20 @@ func (v *Diff) ReadNew(w io.Writer, path string, src *bufio.Reader, format input
 			id, known := v.hosts.Find(asObject(r.Host()))
 			if known {
 				v.seenHosts[id] = true
-				key := Key{Host: id, PluginID: r.PluginID(), Port: r.Port(), Protocol: r.Str("protocol")}
+				key := KeyOf(v.hosts, r)
 				if queue := v.byKey[key]; len(queue) > 0 {
 					idx := queue[0]
 					v.byKey[key] = queue[1:]
 					if old := v.old[idx]; old != nil {
 						v.old[idx] = nil
-						if err := writeValue(w, marked(r, "present", changed(old, r))); err != nil {
+						if !v.writeMarked(w, r, old, "present", true) {
 							v.closed = true
 						}
 						return !v.closed
 					}
 				}
 			}
-			if err := writeValue(w, marked(r, "new", nil)); err != nil {
+			if !v.writeMarked(w, r, nil, "new", false) {
 				v.closed = true
 			}
 		case stream.PassEvent:
@@ -123,6 +188,39 @@ func (v *Diff) ReadNew(w io.Writer, path string, src *bufio.Reader, format input
 	return ok && !v.closed
 }
 
+// writeMarked writes r marked state. When compare is true, old is the
+// matching old-side record and its changed members are reported.
+func (v *Diff) writeMarked(w io.Writer, r, old *stream.Result, state string, compare bool) bool {
+	if v.raw {
+		obj, err := r.Raw()
+		if err != nil {
+			return false
+		}
+		var changes []string
+		if compare {
+			oldObj, err := old.Raw()
+			if err != nil {
+				return false
+			}
+			changes = changedRaw(oldObj, obj)
+		}
+		return writeValue(w, markedRaw(obj, state, changes)) == nil
+	}
+	obs, err := r.Shared()
+	if err != nil {
+		return false
+	}
+	var changes []string
+	if compare {
+		oldObs, err := old.Shared()
+		if err != nil {
+			return false
+		}
+		changes = changedShared(oldObs, obs)
+	}
+	return ckrecord.Emit(w, markedShared(obs, state, changes)) == nil
+}
+
 // Finish writes the old Results the new side didn't have.
 func (v *Diff) Finish(w io.Writer) bool {
 	for i, r := range v.old {
@@ -133,7 +231,7 @@ func (v *Diff) Finish(w io.Writer) bool {
 		if !v.seenHosts[v.oldHost[i]] {
 			state = "host-missing"
 		}
-		if err := writeValue(w, marked(r, state, nil)); err != nil {
+		if !v.writeMarked(w, r, nil, state, false) {
 			return false
 		}
 	}

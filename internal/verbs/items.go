@@ -2,8 +2,11 @@ package verbs
 
 import (
 	"bufio"
+	"bytes"
 	"io"
 	"strconv"
+
+	ckrecord "github.com/astr4liteEx/chainkit/record"
 
 	"github.com/astr4liteEx/nessie/internal/diag"
 	"github.com/astr4liteEx/nessie/internal/input"
@@ -191,19 +194,31 @@ func itemRecords(g *itemGroup, max int, d *diag.Diag) []*jsonobj.Object {
 	return out
 }
 
-// Items is the items verb: Results grouped by Nessus plugin.
+// sharedGroup is one (scanner, check_id) group of shared observations.
+type sharedGroup struct {
+	scanner string
+	checkID string
+	recs    []*stream.Result
+}
+
+// Items is the items verb: Results grouped by scanner and check_id.
 type Items struct {
 	opts     stream.Options
+	raw      bool
 	max      int
 	groups   []*itemGroup
 	index    map[uint64]int
+	shared   []*sharedGroup
+	sharedAt map[[2]string]int
 	closed   bool
 	finished bool
 }
 
-// NewItems returns the items verb with the standard line cap.
-func NewItems(opts stream.Options) *Items {
-	return &Items{opts: opts, max: stream.MaxLine, index: map[uint64]int{}}
+// NewItems returns the items verb with the standard line cap. With raw it
+// groups lossless Results into nessus-item records; otherwise it emits shared
+// observations in check order.
+func NewItems(opts stream.Options, raw bool) *Items {
+	return &Items{opts: opts, raw: raw, max: stream.MaxLine, index: map[uint64]int{}, sharedAt: map[[2]string]int{}}
 }
 
 // Read reads one input, grouping Results and passing other records through.
@@ -212,6 +227,25 @@ func (v *Items) Read(w io.Writer, path string, src *bufio.Reader, format input.F
 		switch ev.Kind {
 		case stream.ResultEvent:
 			r := ev.Result
+			if !v.raw {
+				key := [2]string{r.Scanner(), r.CheckID()}
+				i, ok := v.sharedAt[key]
+				if !ok {
+					i = len(v.shared)
+					v.sharedAt[key] = i
+					v.shared = append(v.shared, &sharedGroup{scanner: key[0], checkID: key[1]})
+				}
+				v.shared[i].recs = append(v.shared[i].recs, r)
+				return !v.closed
+			}
+			obj, err := r.Raw()
+			if err != nil {
+				d.Error(diag.Path(path), "dropping a record: "+err.Error())
+				return !v.closed
+			}
+			if r.Kind != stream.KindResult {
+				r = &stream.Result{Kind: stream.KindResult, Obj: obj, Path: r.Path}
+			}
 			i, ok := v.index[r.PluginID()]
 			if !ok {
 				i = len(v.groups)
@@ -232,6 +266,20 @@ func (v *Items) Read(w io.Writer, path string, src *bufio.Reader, format input.F
 // Write emits every Item, after all inputs have been read.
 func (v *Items) Write(w io.Writer, d *diag.Diag) bool {
 	v.finished = true
+	if !v.raw {
+		for _, g := range v.shared {
+			for _, r := range g.recs {
+				obs, err := r.Shared()
+				if err != nil {
+					return false
+				}
+				if !v.writeObservation(w, obs, d) {
+					return false
+				}
+			}
+		}
+		return true
+	}
 	for _, g := range v.groups {
 		for _, rec := range itemRecords(g, v.max, d) {
 			if err := writeValue(w, rec); err != nil {
@@ -240,6 +288,26 @@ func (v *Items) Write(w io.Writer, d *diag.Diag) bool {
 		}
 	}
 	return true
+}
+
+// writeObservation writes one observation, dropping evidence when the line
+// would pass the cap, as the lossless item writer does.
+func (v *Items) writeObservation(w io.Writer, obs *ckrecord.Observation, d *diag.Diag) bool {
+	var buf bytes.Buffer
+	if err := ckrecord.Emit(&buf, obs); err != nil {
+		return false
+	}
+	if buf.Len() > v.max && obs.Evidence != "" {
+		obs.Evidence = ""
+		buf.Reset()
+		if err := ckrecord.Emit(&buf, obs); err != nil {
+			return false
+		}
+		d.Error(diag.None(), "Nessus plugin "+obs.CheckID+
+			": the evidence alone passes "+strconv.Itoa(v.max/(1024*1024))+" MiB, so it was left out")
+	}
+	_, err := w.Write(buf.Bytes())
+	return err == nil
 }
 
 func writeLine(w io.Writer, raw []byte) error {

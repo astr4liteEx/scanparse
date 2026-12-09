@@ -75,7 +75,7 @@ group='
     ($events[] | .raw // empty)'
 run() { jq -nrR -L "$DIR" "$project" | jq -nrR "$group"; }
 if ((${#files[@]})); then
-	"${NESSIE_BIN:-nessie}" results -- "${files[@]}" | run
+	"${NESSIE_BIN:-nessie}" results --raw -- "${files[@]}" | run
 else
 	[[ -t 0 ]] && fail 2 "no input: name a scan, or pipe records in"
 	run

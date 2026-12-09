@@ -5,6 +5,7 @@ package record
 import (
 	"github.com/astr4liteEx/nessie/internal/diag"
 	"github.com/astr4liteEx/nessie/internal/jsonl"
+	"github.com/astr4liteEx/nessie/internal/jsonobj"
 	"github.com/astr4liteEx/nessie/internal/nessus"
 )
 
@@ -44,6 +45,27 @@ func (c Counts) Total() uint64 {
 		n += v
 	}
 	return n
+}
+
+// ScanValue is the scan member as an ordered value, for shared records.
+func ScanValue(scan Scan) *jsonobj.Object {
+	o := jsonobj.Of(jsonobj.Member{Key: "file", Value: jsonobj.Str(scan.File)})
+	if scan.Name != nil {
+		o.Set("name", jsonobj.Str(*scan.Name))
+	}
+	return o
+}
+
+// HostValue is the host member as an ordered value, for shared records.
+func HostValue(host Host) *jsonobj.Object {
+	o := jsonobj.Of(jsonobj.Member{Key: "name", Value: jsonobj.Str(host.Name)})
+	if host.IP != nil {
+		o.Set("ip", jsonobj.Str(*host.IP))
+	}
+	if host.FQDN != nil {
+		o.Set("fqdn", jsonobj.Str(*host.FQDN))
+	}
+	return o
 }
 
 func appendScan(dst []byte, scan Scan) []byte {

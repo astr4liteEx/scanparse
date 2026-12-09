@@ -9,12 +9,23 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
+
+	ckrecord "github.com/astr4liteEx/chainkit/record"
 
 	"github.com/astr4liteEx/nessie/internal/diag"
 	"github.com/astr4liteEx/nessie/internal/input"
 	"github.com/astr4liteEx/nessie/internal/jsonobj"
 	"github.com/astr4liteEx/nessie/internal/nessus"
 	"github.com/astr4liteEx/nessie/internal/record"
+	"github.com/astr4liteEx/nessie/internal/shared"
+)
+
+// The two kinds the stream verbs understand. Every other kind passes
+// through untouched.
+const (
+	KindResult      = "nessus-result"
+	KindObservation = "observation"
 )
 
 // MaxLine is the longest line read or written: 16 MiB.
@@ -135,13 +146,22 @@ func allSpace(b []byte) bool {
 	return true
 }
 
-// Result is a nessus-result record, checked to have the members nessie
-// relies on.
+// Result is a nessus-result or shared observation record, checked to have
+// the members the verbs rely on. Kind says which shape Obj has.
 type Result struct {
-	Obj *jsonobj.Object
+	Kind string
+	Obj  *jsonobj.Object
+	// Path is the input the record came from, used to give an observation
+	// without a scan member one.
+	Path string
+
+	obs       *ckrecord.Observation
+	obsErr    error
+	converted bool
 }
 
-// Check validates a parsed object. The error says what is wrong.
+// Check validates a parsed nessus-result object. The error says what is
+// wrong.
 func Check(obj *jsonobj.Object) (*Result, error) {
 	v, ok := obj.Get("schema_version")
 	n, isUint := jsonobj.AsUint(v)
@@ -194,7 +214,23 @@ func Check(obj *jsonobj.Object) (*Result, error) {
 			return nil, fmt.Errorf("nessus-result has no valid %s", f.key)
 		}
 	}
-	return &Result{Obj: obj}, nil
+	return &Result{Kind: KindResult, Obj: obj}, nil
+}
+
+// CheckObservation validates a parsed observation object and decodes it into
+// chainkit's shared type. The error says what is wrong.
+func CheckObservation(obj *jsonobj.Object, raw []byte, line int) (*Result, error) {
+	rec := ckrecord.Rec{Kind: KindObservation, Raw: raw, Line: line}
+	var o ckrecord.Observation
+	if err := rec.Decode(&o, 1); err != nil {
+		return nil, err
+	}
+	if err := shared.Validate(&o); err != nil {
+		return nil, err
+	}
+	o.Kind = KindObservation
+	o.SchemaVersion = 1
+	return &Result{Kind: KindObservation, Obj: obj, obs: &o}, nil
 }
 
 // Uint returns an unsigned member, zero when absent or not an integer.
@@ -204,43 +240,178 @@ func (r *Result) Uint(key string) uint64 {
 	return n
 }
 
-// PluginID returns the Result's plugin_id.
-func (r *Result) PluginID() uint64 { return r.Uint("plugin_id") }
+// PluginID returns the Result's plugin_id. Observations carry it as the
+// decimal check_id.
+func (r *Result) PluginID() uint64 {
+	if r.Kind == KindObservation {
+		id, _ := strconv.ParseUint(r.CheckID(), 10, 64)
+		return id
+	}
+	return r.Uint("plugin_id")
+}
 
-// Severity returns the Result's severity.
-func (r *Result) Severity() uint8 { return uint8(r.Uint("severity")) }
+// Scanner returns the observation's scanner, or nessus for a lossless
+// result.
+func (r *Result) Scanner() string {
+	if r.Kind == KindObservation {
+		o, _ := r.Shared()
+		if o != nil {
+			return o.Scanner
+		}
+	}
+	return shared.Nessus
+}
 
-// Port returns the Result's port.
-func (r *Result) Port() uint16 { return uint16(r.Uint("port")) }
+// CheckID returns the scanner's stable check ID: plugin_id as a decimal for
+// a lossless Nessus result.
+func (r *Result) CheckID() string {
+	if r.Kind == KindObservation {
+		o, _ := r.Shared()
+		if o != nil {
+			return o.CheckID
+		}
+		return ""
+	}
+	return strconv.FormatUint(r.Uint("plugin_id"), 10)
+}
 
-// Str returns a string member, or "" when absent.
+// Severity returns the result's severity as Nessus's 0-4. A shared name is
+// mapped back; an unknown name counts as info.
+func (r *Result) Severity() uint8 {
+	if r.Kind == KindObservation {
+		o, _ := r.Shared()
+		if o != nil {
+			if rank, ok := shared.SeverityRank(o.Severity); ok {
+				return rank
+			}
+		}
+		return 0
+	}
+	return uint8(r.Uint("severity"))
+}
+
+// Port returns the target port, 0 for a host-level record.
+func (r *Result) Port() uint16 {
+	if r.Kind == KindObservation {
+		o, _ := r.Shared()
+		if o != nil {
+			return uint16(o.Target.Port)
+		}
+		return 0
+	}
+	return uint16(r.Uint("port"))
+}
+
+// Protocol returns the target protocol.
+func (r *Result) Protocol() string {
+	if r.Kind == KindObservation {
+		o, _ := r.Shared()
+		if o != nil {
+			return string(o.Target.Protocol)
+		}
+		return ""
+	}
+	return r.Str("protocol")
+}
+
+// Str returns a string member, or "" when absent. For observations the
+// shared equivalents of the lossless members items reads are returned.
 func (r *Result) Str(key string) string {
+	if r.Kind == KindObservation {
+		o, _ := r.Shared()
+		if o != nil {
+			switch key {
+			case "plugin_name":
+				return o.Title
+			case "protocol":
+				return string(o.Target.Protocol)
+			}
+		}
+		return ""
+	}
 	v, _ := r.Obj.Get(key)
 	s, _ := jsonobj.AsString(v)
 	return s
 }
 
-// Host returns the host member.
+// Host returns the Host identity: the lossless host member, or the target
+// translated to the same shape.
 func (r *Result) Host() jsonobj.Value {
+	if r.Kind == KindObservation {
+		o, _ := r.Shared()
+		if o != nil {
+			return shared.HostObject(o)
+		}
+		return jsonobj.Null{}
+	}
 	v, _ := r.Obj.Get("host")
 	return v
 }
 
-// Scan returns the scan member.
+// Scan returns the scan member. An observation may carry one as an extra;
+// failing that, its input path names the stream.
 func (r *Result) Scan() jsonobj.Value {
+	if r.Kind == KindObservation {
+		o, _ := r.Shared()
+		if o != nil {
+			if v := shared.ScanOf(o); v != (jsonobj.Null{}) {
+				return v
+			}
+		}
+		return jsonobj.Of(jsonobj.Member{Key: "file", Value: jsonobj.Str(r.Path)})
+	}
 	v, _ := r.Obj.Get("scan")
 	return v
 }
 
-// Elements returns the elements member.
+// Elements returns the lossless elements member. An observation has none.
 func (r *Result) Elements() *jsonobj.Object {
+	if r.Kind == KindObservation {
+		return jsonobj.New()
+	}
 	v, _ := r.Obj.Get("elements")
 	o, _ := jsonobj.AsObject(v)
 	return o
 }
 
-// Output returns plugin_output when the record has it.
-func (r *Result) Output() (string, bool) { return jsonobj.AsString(mustGet(r.Obj, "plugin_output")) }
+// Output returns the record's output text: plugin_output, or evidence in an
+// observation.
+func (r *Result) Output() (string, bool) {
+	if r.Kind == KindObservation {
+		o, _ := r.Shared()
+		if o != nil && o.Evidence != "" {
+			return o.Evidence, true
+		}
+		return "", false
+	}
+	return jsonobj.AsString(mustGet(r.Obj, "plugin_output"))
+}
+
+// Shared returns the record as a shared observation. A lossless result is
+// converted once and the result cached.
+func (r *Result) Shared() (*ckrecord.Observation, error) {
+	if r.Kind == KindObservation {
+		return r.obs, r.obsErr
+	}
+	if !r.converted {
+		r.converted = true
+		r.obs, r.obsErr = shared.FromRaw(r.Obj)
+	}
+	return r.obs, r.obsErr
+}
+
+// Raw returns the record as a lossless nessus-result. An observation is
+// converted, which loses members the shared kind does not carry.
+func (r *Result) Raw() (*jsonobj.Object, error) {
+	if r.Kind == KindResult {
+		return r.Obj, nil
+	}
+	o, err := r.Shared()
+	if err != nil {
+		return nil, err
+	}
+	return shared.ToRaw(o, r.Path)
+}
 
 func mustGet(o *jsonobj.Object, key string) jsonobj.Value {
 	v, _ := o.Get(key)
@@ -332,7 +503,7 @@ func (v *xmlVisitor) Item(h *nessus.Host, it nessus.ReportItem) {
 		// The record builder cannot produce invalid JSON.
 		panic("stream: result builder: " + err.Error())
 	}
-	if !v.on(Event{Kind: ResultEvent, Result: &Result{Obj: obj}}) {
+	if !v.on(Event{Kind: ResultEvent, Result: &Result{Kind: KindResult, Obj: obj, Path: v.file}}) {
 		v.stopped = true
 	}
 }
@@ -365,22 +536,40 @@ func readJSONL(name string, src *bufio.Reader, opts Options, d *diag.Diag, on fu
 			d.Error(diag.Line(name, line.Number), line.Reason)
 			continue
 		}
-		if kind, _ := jsonobj.AsString(mustGet(line.Obj, "kind")); kind != "nessus-result" {
+		kind, _ := jsonobj.AsString(mustGet(line.Obj, "kind"))
+		var res *Result
+		switch kind {
+		case KindResult:
+			var err error
+			res, err = Check(line.Obj)
+			if err != nil {
+				d.Error(diag.Line(name, line.Number), "dropping a record: "+err.Error())
+				continue
+			}
+			if !opts.Output {
+				res.Obj.Delete("plugin_output")
+			}
+		case KindObservation:
+			var err error
+			res, err = CheckObservation(line.Obj, line.Raw, int(line.Number))
+			if err != nil {
+				d.Error(diag.Line(name, line.Number), "dropping a record: "+err.Error())
+				continue
+			}
+			if !opts.Output {
+				if o, _ := res.Shared(); o != nil {
+					o.Evidence = ""
+				}
+			}
+		default:
 			if !on(Event{Kind: PassEvent, Raw: line.Raw}) {
 				return true
 			}
 			continue
 		}
-		res, err := Check(line.Obj)
-		if err != nil {
-			d.Error(diag.Line(name, line.Number), "dropping a record: "+err.Error())
-			continue
-		}
+		res.Path = name
 		if opts.MinSeverity != nil && res.Severity() < *opts.MinSeverity {
 			continue
-		}
-		if !opts.Output {
-			res.Obj.Delete("plugin_output")
 		}
 		if !on(Event{Kind: ResultEvent, Result: res}) {
 			return true

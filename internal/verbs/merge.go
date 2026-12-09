@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"io"
 
+	ckrecord "github.com/astr4liteEx/chainkit/record"
+
 	"github.com/astr4liteEx/nessie/internal/diag"
 	"github.com/astr4liteEx/nessie/internal/input"
 	"github.com/astr4liteEx/nessie/internal/jsonobj"
@@ -17,6 +19,7 @@ import (
 // oldest first.
 type Merge struct {
 	opts   stream.Options
+	raw    bool
 	hosts  *HostSet
 	kept   map[Key]mergeSlot
 	order  []Key
@@ -28,9 +31,10 @@ type mergeSlot struct {
 	recs []*stream.Result
 }
 
-// NewMerge returns the merge verb.
-func NewMerge(opts stream.Options) *Merge {
-	return &Merge{opts: opts, hosts: NewHostSet(), kept: map[Key]mergeSlot{}}
+// NewMerge returns the merge verb. With raw it writes lossless
+// nessus-result records; otherwise shared observations.
+func NewMerge(opts stream.Options, raw bool) *Merge {
+	return &Merge{opts: opts, raw: raw, hosts: NewHostSet(), kept: map[Key]mergeSlot{}}
 }
 
 // Read reads one input, keeping the later scan's records.
@@ -67,7 +71,21 @@ func (v *Merge) Write(w io.Writer) bool {
 	for _, key := range v.order {
 		slot := v.kept[key]
 		for _, r := range slot.recs {
-			if err := writeValue(w, r.Obj); err != nil {
+			if v.raw {
+				obj, err := r.Raw()
+				if err != nil {
+					return false
+				}
+				if err := writeValue(w, obj); err != nil {
+					return false
+				}
+				continue
+			}
+			obs, err := r.Shared()
+			if err != nil {
+				return false
+			}
+			if err := ckrecord.Emit(w, obs); err != nil {
 				return false
 			}
 		}

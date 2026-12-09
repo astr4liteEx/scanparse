@@ -143,7 +143,7 @@ func TestBrokenNewSideOfDiffReportsAfterPartialResults(t *testing.T) {
 		t.Fatalf("records = %d", len(recs))
 	}
 	for _, o := range recs[:len(recs)-1] {
-		if kindOf(o) != "nessus-result" {
+		if kindOf(o) != "observation" {
 			t.Errorf("trailing record %q inside the results", kindOf(o))
 		}
 	}

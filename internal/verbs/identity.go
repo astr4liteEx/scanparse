@@ -96,15 +96,24 @@ func (h *HostSet) Find(o *jsonobj.Object) (int, bool) {
 	return 0, false
 }
 
-// Key is a Result's key: its Host's number, plugin_id, port and protocol.
+// Key is a Result's key: its Host's number, scanner and check_id, port and
+// protocol. plugin_id is a Nessus check_id, so raw and shared records made
+// from the same Result have the same key.
 type Key struct {
 	Host     int
-	PluginID uint64
+	Scanner  string
+	CheckID  string
 	Port     uint16
 	Protocol string
 }
 
 // KeyOf returns the key of a Result.
 func KeyOf(hosts *HostSet, r *stream.Result) Key {
-	return Key{Host: hosts.ID(r.Host()), PluginID: r.PluginID(), Port: r.Port(), Protocol: r.Str("protocol")}
+	return Key{
+		Host:     hosts.ID(r.Host()),
+		Scanner:  r.Scanner(),
+		CheckID:  r.CheckID(),
+		Port:     r.Port(),
+		Protocol: r.Protocol(),
+	}
 }

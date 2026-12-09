@@ -5,8 +5,8 @@ Builds nessie, generates a ~400 MB scan with gen-scan.py (1850 Hosts) (Policy
 at 60%, and an inventory Nessus plugin big enough that its Item splits),
 then checks:
   - results streams at flat memory (peak under 64 MB);
-  - items on the whole scan finishes, its peak reported;
-  - items --output splits the inventory Item into parts under 16 MiB.
+  - items --raw on the whole scan finishes, its peak reported;
+  - items --raw --output splits the inventory Item into parts under 16 MiB.
 Run with python3 -I. The scan goes in a temporary folder and is removed.
 """
 import json
@@ -56,12 +56,12 @@ def main():
         failed |= not ok
         print(f"results          {secs:6.1f} s  {mb:6.0f} MB peak  {'ok' if ok else f'FAIL: over {FLAT_MB} MB'}")
 
-        secs, mb = run(["items", scan], subprocess.DEVNULL)
-        print(f"items            {secs:6.1f} s  {mb:6.0f} MB peak")
+        secs, mb = run(["items", "--raw", scan], subprocess.DEVNULL)
+        print(f"items --raw      {secs:6.1f} s  {mb:6.0f} MB peak")
 
         out = os.path.join(tmp, "items.jsonl")
         with open(out, "wb") as f:
-            secs, mb = run(["items", "--output", scan], f)
+            secs, mb = run(["items", "--raw", "--output", scan], f)
         parts, longest = 0, 0
         with open(out, "rb") as f:
             for line in f:
@@ -71,7 +71,7 @@ def main():
                     parts += 1
         ok = parts >= 2 and longest <= MAX_LINE
         failed |= not ok
-        print(f"items --output   {secs:6.1f} s  {mb:6.0f} MB peak  "
+        print(f"items --raw --output {secs:6.1f} s  {mb:6.0f} MB peak  "
               f"{parts} parts, longest line {longest / 2**20:.1f} MiB  {'ok' if ok else 'FAIL'}")
     sys.exit(1 if failed else 0)
 

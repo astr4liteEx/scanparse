@@ -141,7 +141,7 @@ func TestExtensionsPassStdinAndTheExitCodeThrough(t *testing.T) {
 
 func TestBuiltinsWinAndUnknownVerbsAreUsageErrors(t *testing.T) {
 	got := invokeExtension(t, extensionPath("b"), nil, "results", "testdata/scans/compliance.nessus")
-	if got.code != 0 || !strings.HasPrefix(got.stdout, `{"kind":"nessus-result"`) {
+	if got.code != 0 || !strings.HasPrefix(got.stdout, `{"kind":"observation"`) {
 		t.Fatalf("built-in results = %d %q", got.code, got.stdout)
 	}
 	got = invokeExtension(t, extensionPath("a"), nil, "nope")

@@ -54,22 +54,22 @@ func commandCases() []commandCase {
 	for _, shape := range shapes {
 		path := "testdata/scans/" + shape + ".nessus"
 		cases = append(cases,
-			commandCase{"results-" + shape, []string{"results", path}},
+			commandCase{"results-" + shape, []string{"results", "--raw", path}},
 			commandCase{"hosts-" + shape, []string{"hosts", path}},
 			commandCase{"scan-" + shape, []string{"scan", path}},
 		)
 	}
 	for _, shape := range []string{"pro-10", "vm-export"} {
 		path := "testdata/scans/" + shape + ".nessus"
-		cases = append(cases, commandCase{"results-output-" + shape, []string{"results", "--output", path}})
+		cases = append(cases, commandCase{"results-output-" + shape, []string{"results", "--raw", "--output", path}})
 	}
-	cases = append(cases, commandCase{"results-min-severity-pro-10", []string{"results", "--min-severity", "2", "testdata/scans/pro-10.nessus"}})
+	cases = append(cases, commandCase{"results-min-severity-pro-10", []string{"results", "--raw", "--min-severity", "2", "testdata/scans/pro-10.nessus"}})
 	for _, shape := range []string{
 		"doctype", "entity", "v1-root", "broken", "unknown-entity",
 		"control-ref", "surrogate-ref", "invalid-utf8", "cdata",
 	} {
 		path := "testdata/scans/hostile/" + shape + ".nessus"
-		cases = append(cases, commandCase{"results-hostile-" + shape, []string{"results", "--output", path}})
+		cases = append(cases, commandCase{"results-hostile-" + shape, []string{"results", "--raw", "--output", path}})
 	}
 	return cases
 }
@@ -127,7 +127,7 @@ func tail(s string) string {
 // record, then the problems, across all inputs.
 func TestSeveralInputsQueueTheirProblems(t *testing.T) {
 	got := runInvoke(t, nil,
-		"results",
+		"results", "--raw",
 		"testdata/scans/hostile/doctype.nessus",
 		"testdata/scans/compliance.nessus",
 		"nope.nessus",
