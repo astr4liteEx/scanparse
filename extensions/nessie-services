@@ -28,6 +28,7 @@ Problem records pass through unchanged; other kinds are dropped. Malformed
 lines are reported.
 
 Flags:
+  --plain       Print one host:port per service; problems go to stderr only
   -h, --help    Show this help
 EOF
 }
@@ -45,10 +46,12 @@ need_jq() {
 	[[ $v =~ ^1\.([0-9]+) && ${BASH_REMATCH[1]} -ge 7 ]] || fail 1 "needs jq 1.7 or later, and this is jq $v"
 }
 files=()
+plain=0
 while (($#)); do
 	case $1 in
 	--describe) describe; exit 0 ;;
 	-h | --help) usage; exit 0 ;;
+	--plain) plain=1; shift ;;
 	--) shift; files+=("$@"); break ;;
 	-?*) fail 2 "unknown flag $1 (see nessie services --help)" ;;
 	*) files+=("$1"); shift ;;
@@ -68,12 +71,22 @@ group='
    | group_by(.value | [.scan, .host, .port, .protocol])
    | sort_by(.[0].key)
    | .[] | map(.value) as $g | $g[0] as $f
-   | {kind: "nessus-service", schema_version: 1, scan: $f.scan, host: $f.host, port: $f.port, protocol: $f.protocol,
-      svc_name: (([$g[] | select(.plugin_id == 22964) | .svc_name] | first)
-         // ($g | map(.svc_name) | group_by(.) | sort_by([(.[0] | endswith("?")), -length]) | first | first)),
-      plugin_ids: ($g | map(.plugin_id) | unique)} | tojson),
-    ($events[] | .raw // empty)'
-run() { jq -nrR -L "$DIR" "$project" | jq -nrR "$group"; }
+   | (if $plain == 1 then
+        (($f.host.fqdn // $f.host.ip // $f.host.name) + ":" + ($f.port | tostring))
+      else
+        {kind: "nessus-service", schema_version: 1, scan: $f.scan, host: $f.host, port: $f.port, protocol: $f.protocol,
+         svc_name: (([$g[] | select(.plugin_id == 22964) | .svc_name] | first)
+            // ($g | map(.svc_name) | group_by(.) | sort_by([(.[0] | endswith("?")), -length]) | first | first)),
+         plugin_ids: ($g | map(.plugin_id) | unique)} | tojson
+      end)),
+    ($events[] | .raw // empty
+     | if $plain == 1 then
+         fromjson as $p
+         | ($name + ": " + ($p.path // "-")
+            + (if $p.line then ":" + ($p.line | tostring) else "" end)
+            + ": " + $p.message) | stderr | empty
+       else . end)'
+run() { jq -nrR -L "$DIR" "$project" | jq -nrR --argjson plain "$plain" --arg name "$NAME" "$group"; }
 if ((${#files[@]})); then
 	"${NESSIE_BIN:-nessie}" results --raw -- "${files[@]}" | run
 else

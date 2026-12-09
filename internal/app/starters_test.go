@@ -414,3 +414,23 @@ func goodLines(s string) string {
 	}
 	return strings.Join(out, "\n")
 }
+
+// services --plain leaves the record world: one host:port per service and
+// upstream problems on stderr only (D5, P3.7).
+func TestStarterServicesPlain(t *testing.T) {
+	if !haveJQ() {
+		t.Skip("the starter extensions need jq 1.7 or later")
+	}
+	got := runStarter(t, nil, "services", "--plain", pro10)
+	if got.code != 0 || got.stderr != "" {
+		t.Fatalf("exit %d, stderr %q", got.code, got.stderr)
+	}
+	if got.stdout != golden(t, "services-pro-10.plain") {
+		t.Errorf("stdout differs\n--- got\n%s\n--- want\n%s", got.stdout, golden(t, "services-pro-10.plain"))
+	}
+	problem := `{"kind":"problem","path":"a","line":2,"rule":"r","level":"error","message":"upstream trouble","command":"up"}` + "\n"
+	got = runStarter(t, []byte(problem), "services", "--plain")
+	if got.code != 0 || got.stdout != "" || !strings.Contains(got.stderr, "upstream trouble") {
+		t.Errorf("problem: exit %d, stdout %q, stderr %q", got.code, got.stdout, got.stderr)
+	}
+}

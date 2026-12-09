@@ -12,7 +12,6 @@ import (
 	"github.com/astr4liteEx/nessie/internal/diag"
 	"github.com/astr4liteEx/nessie/internal/input"
 	"github.com/astr4liteEx/nessie/internal/nessus"
-	"github.com/astr4liteEx/nessie/internal/record"
 	"github.com/astr4liteEx/nessie/internal/stream"
 	"github.com/astr4liteEx/nessie/internal/verbs"
 )
@@ -21,6 +20,7 @@ import (
 func itemsCommand() *cobra.Command {
 	var output bool
 	var raw bool
+	var plain bool
 	var minSeverity string
 	cmd := &cobra.Command{
 		Use:         "items [<scan.nessus|results.jsonl>...]",
@@ -32,8 +32,14 @@ func itemsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if plain && raw {
+				return cli.Usagef("items: --plain cannot be used with --raw: an Item groups many targets")
+			}
 			v := verbs.NewItems(opts, raw)
-			m := newMixedRun(cmd, "items")
+			m, err := newMixedRun(cmd, "items", plain, profileItems)
+			if err != nil {
+				return err
+			}
 			if err := m.read(args, v.Read); err != nil {
 				return err
 			}
@@ -44,6 +50,7 @@ func itemsCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&raw, "raw", false, "Read and write lossless nessus-result records")
 	cmd.Flags().StringVar(&minSeverity, "min-severity", "",
 		"Drop Results below severity S while parsing: info, low, medium, high, critical (or 0-4)")
+	addPlainFlag(cmd, &plain)
 	return cmd
 }
 
@@ -51,11 +58,12 @@ func itemsCommand() *cobra.Command {
 func mergeCommand() *cobra.Command {
 	var output bool
 	var raw bool
+	var plain bool
 	var minSeverity string
 	cmd := &cobra.Command{
 		Use:         "merge [<scan.nessus|results.jsonl>...]",
 		Short:       "Merge scans or observation streams; the later input wins",
-		Example:     "nessie merge [--raw] [--output] [--min-severity S] [<scan.nessus|results.jsonl>... | -]",
+		Example:     "nessie merge [--raw] [--output] [--plain] [--min-severity S] [<scan.nessus|results.jsonl>... | -]",
 		Annotations: streamAnnotations(ckrecord.RoleSource + "," + ckrecord.RoleFilter),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts, err := streamOptions(cmd, "merge", output, minSeverity)
@@ -63,7 +71,10 @@ func mergeCommand() *cobra.Command {
 				return err
 			}
 			v := verbs.NewMerge(opts, raw)
-			m := newMixedRun(cmd, "merge")
+			m, err := newMixedRun(cmd, "merge", plain, profileResults)
+			if err != nil {
+				return err
+			}
 			if err := m.read(args, v.Read); err != nil {
 				return err
 			}
@@ -74,6 +85,7 @@ func mergeCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&raw, "raw", false, "Read and write lossless nessus-result records")
 	cmd.Flags().StringVar(&minSeverity, "min-severity", "",
 		"Drop Results below severity S while parsing: info, low, medium, high, critical (or 0-4)")
+	addPlainFlag(cmd, &plain)
 	return cmd
 }
 
@@ -82,11 +94,12 @@ func mergeCommand() *cobra.Command {
 func diffCommand() *cobra.Command {
 	var output bool
 	var raw bool
+	var plain bool
 	var minSeverity string
 	cmd := &cobra.Command{
 		Use:         "diff <old> <new>",
 		Short:       "Compare two scans: new, fixed, present and host-missing results",
-		Example:     "nessie diff [--raw] [--output] [--min-severity S] <old> <new>",
+		Example:     "nessie diff [--raw] [--output] [--plain] [--min-severity S] <old> <new>",
 		Annotations: streamAnnotations(ckrecord.RoleSource),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts, err := streamOptions(cmd, "diff", output, minSeverity)
@@ -101,30 +114,38 @@ func diffCommand() *cobra.Command {
 			}
 			v := verbs.NewDiff(opts, raw)
 			d := diag.New(cmd.ErrOrStderr())
-			out, bw := newOutput(cmd)
+			out, err := newOutput(cmd, plain, profileDiff)
+			if err != nil {
+				return err
+			}
+			w := out.Writer()
 			stdin := cmd.InOrStdin()
 
 			// Problems reported while reading one side do not stop the
 			// other, as in Rust; only a broken-off input or a closed output
 			// does.
 			if !readDiffSide(args[0], stdin, d, func(br *bufio.Reader, format input.Format) bool {
-				return v.ReadOld(out, args[0], br, format, d)
+				return v.ReadOld(w, args[0], br, format, d)
 			}) {
-				return finishProblems(out, bw, d)
+				out.problems(d)
+				return out.Finish(d)
 			}
 			if !readDiffSide(args[1], stdin, d, func(br *bufio.Reader, format input.Format) bool {
-				return v.ReadNew(out, args[1], br, format, d)
+				return v.ReadNew(w, args[1], br, format, d)
 			}) {
-				return finishProblems(out, bw, d)
+				out.problems(d)
+				return out.Finish(d)
 			}
-			v.Finish(out, d)
-			return finishProblems(out, bw, d)
+			v.Finish(w, d)
+			out.problems(d)
+			return out.Finish(d)
 		},
 	}
 	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output (evidence)")
 	cmd.Flags().BoolVar(&raw, "raw", false, "Read and write lossless nessus-result records")
 	cmd.Flags().StringVar(&minSeverity, "min-severity", "",
 		"Drop Results below severity S while parsing: info, low, medium, high, critical (or 0-4)")
+	addPlainFlag(cmd, &plain)
 	return cmd
 }
 
@@ -156,14 +177,16 @@ type mixedRun struct {
 	cmd    *cobra.Command
 	verb   string
 	d      *diag.Diag
-	out    *trackedWriter
-	bw     *bufio.Writer
+	out    *output
 	closed bool
 }
 
-func newMixedRun(cmd *cobra.Command, verb string) *mixedRun {
-	out, bw := newOutput(cmd)
-	return &mixedRun{cmd: cmd, verb: verb, d: diag.New(cmd.ErrOrStderr()), out: out, bw: bw}
+func newMixedRun(cmd *cobra.Command, verb string, plain bool, profile tableProfile) (*mixedRun, error) {
+	out, err := newOutput(cmd, plain, profile)
+	if err != nil {
+		return nil, err
+	}
+	return &mixedRun{cmd: cmd, verb: verb, d: diag.New(cmd.ErrOrStderr()), out: out}, nil
 }
 
 // read reads each input in order with each. A usage error is returned; input
@@ -174,7 +197,7 @@ func (m *mixedRun) read(args []string, each func(w io.Writer, path string, src *
 		return cli.Usagef("%s: %v", m.verb, err)
 	}
 	for _, name := range names {
-		if m.out.failed() {
+		if m.out.tw.failed() {
 			m.closed = true
 			break
 		}
@@ -199,7 +222,7 @@ func (m *mixedRun) read(args []string, each func(w io.Writer, path string, src *
 			src.Close()
 			continue
 		}
-		ok := each(m.out, name, br, format, m.d)
+		ok := each(m.out.Writer(), name, br, format, m.d)
 		src.Close()
 		if !ok {
 			m.closed = true
@@ -211,22 +234,13 @@ func (m *mixedRun) read(args []string, each func(w io.Writer, path string, src *
 
 // finish emits the verb's kept records, then the problems and the exit.
 func (m *mixedRun) finish(emit func(w io.Writer, d *diag.Diag) bool) error {
-	if !m.closed && !m.out.failed() {
+	if !m.closed && !m.out.tw.failed() {
 		if emit != nil {
-			emit(m.out, m.d)
+			emit(m.out.Writer(), m.d)
 		}
 	}
-	return finishProblems(m.out, m.bw, m.d)
-}
-
-// finishProblems queues the problem records after the good output and returns
-// the command's error.
-func finishProblems(out *trackedWriter, bw *bufio.Writer, d *diag.Diag) error {
-	for _, p := range d.Problems() {
-		bw.Write(record.AppendProblem(nil, p))
-		bw.WriteByte('\n')
-	}
-	return finish(out, bw, d)
+	m.out.problems(m.d)
+	return m.out.Finish(m.d)
 }
 
 // readDiffSide opens and reads one side of a diff: a file, or the shared

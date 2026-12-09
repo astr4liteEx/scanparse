@@ -18,7 +18,26 @@ const version = "0.1.0"
 // Run executes nessie with the arguments after the program name and returns
 // its exit code.
 func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	return cli.Run(ctx, newTool(), args, stdin, stdout, stderr)
+	t := newTool()
+	if hasJSON(args) {
+		// --json was given before the extension name, so its arguments no
+		// longer carry it; do not draw its records as tables.
+		t.RunExtension = passthroughExtension
+	}
+	return cli.Run(ctx, t, args, stdin, stdout, stderr)
+}
+
+// hasJSON reports whether --json was given before --.
+func hasJSON(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			return false
+		}
+		if arg == "--json" || arg == "--json=true" {
+			return true
+		}
+	}
+	return false
 }
 
 // newTool describes nessie to chainkit. Commands are built afresh for every
@@ -43,11 +62,13 @@ func newTool() *cli.Tool {
 			"nessus-scan":    1,
 			"nessus-service": 1,
 		},
+		RunExtension: runExtension,
 		Commands: []*cobra.Command{
 			resultsCommand(),
 			hostsCommand(),
 			scanCommand(),
 			assetsCommand(),
+			tableCommand(),
 			itemsCommand(),
 			mergeCommand(),
 			diffCommand(),

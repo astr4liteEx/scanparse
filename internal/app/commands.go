@@ -14,7 +14,6 @@ import (
 	"github.com/astr4liteEx/nessie/internal/diag"
 	"github.com/astr4liteEx/nessie/internal/input"
 	"github.com/astr4liteEx/nessie/internal/nessus"
-	"github.com/astr4liteEx/nessie/internal/record"
 	"github.com/astr4liteEx/nessie/internal/verbs"
 )
 
@@ -25,11 +24,12 @@ type source func(w io.Writer, path string, src io.Reader, d *diag.Diag)
 func resultsCommand() *cobra.Command {
 	var output bool
 	var raw bool
+	var plain bool
 	var minSeverity string
 	cmd := &cobra.Command{
 		Use:         "results [<scan.nessus>...]",
 		Short:       "Emit one observation per Result, or a lossless nessus-result with --raw",
-		Example:     "nessie results [--raw] [--output] [--min-severity S] <scan.nessus>... | -",
+		Example:     "nessie results [--raw] [--output] [--plain] [--min-severity S] <scan.nessus>... | -",
 		Annotations: sourceAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts := nessus.Options{Output: output}
@@ -40,7 +40,7 @@ func resultsCommand() *cobra.Command {
 				}
 				opts.MinSeverity = &sev
 			}
-			return runSources(cmd, args, "results", func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
+			return runSources(cmd, args, "results", profileResults, plain, func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
 				verbs.Results(w, path, src, opts, d, raw)
 			})
 		},
@@ -49,22 +49,26 @@ func resultsCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&raw, "raw", false, "Emit the lossless nessus-result records instead of observations")
 	cmd.Flags().StringVar(&minSeverity, "min-severity", "",
 		"Drop Results below severity S while parsing: info, low, medium, high, critical (or 0-4)")
+	addPlainFlag(cmd, &plain)
 	return cmd
 }
 
 // hostsCommand is `nessie hosts`: one nessus-host per ReportHost.
 func hostsCommand() *cobra.Command {
-	return &cobra.Command{
+	var plain bool
+	cmd := &cobra.Command{
 		Use:         "hosts [<scan.nessus>...]",
 		Short:       "Emit one record per Host, with every HostProperties tag",
-		Example:     "nessie hosts <scan.nessus>... | -",
+		Example:     "nessie hosts [--plain] <scan.nessus>... | -",
 		Annotations: sourceAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "hosts", func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
+			return runSources(cmd, args, "hosts", profileHosts, plain, func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
 				verbs.Hosts(w, path, src, d)
 			})
 		},
 	}
+	addPlainFlag(cmd, &plain)
+	return cmd
 }
 
 // scanCommand is `nessie scan`: one nessus-scan summary per file.
@@ -75,7 +79,7 @@ func scanCommand() *cobra.Command {
 		Example:     "nessie scan <scan.nessus>... | -",
 		Annotations: sourceAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "scan", func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
+			return runSources(cmd, args, "scan", profileScan, false, func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
 				verbs.Scan(w, path, src, d)
 			})
 		},
@@ -85,23 +89,24 @@ func scanCommand() *cobra.Command {
 // runSources reads every named scan, or stdin when none is named. Problems
 // go to stderr as they happen and to stdout after every good record, as the
 // Rust version does.
-func runSources(cmd *cobra.Command, args []string, verb string, each source) error {
+func runSources(cmd *cobra.Command, args []string, verb string, profile tableProfile, plain bool, each source) error {
 	names, err := input.Names(args, cli.IsTerminal(cmd.InOrStdin()))
 	if err != nil {
 		return cli.Usagef("%s: %v", verb, err)
 	}
+	out, err := newOutput(cmd, plain, profile)
+	if err != nil {
+		return err
+	}
 	d := diag.New(cmd.ErrOrStderr())
-	out, bw := newOutput(cmd)
+	w := out.Writer()
 	for _, name := range names {
-		if !eachScanInput(out, name, cmd.InOrStdin(), verb, each, d) {
+		if !eachScanInput(w, name, cmd.InOrStdin(), verb, each, d) {
 			break
 		}
 	}
-	for _, p := range d.Problems() {
-		bw.Write(record.AppendProblem(nil, p))
-		bw.WriteByte('\n')
-	}
-	return finish(out, bw, d)
+	out.problems(d)
+	return out.Finish(d)
 }
 
 // eachScanInput opens one input, refuses what a scan-only verb can't read,
@@ -138,25 +143,6 @@ func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each 
 		d.Error(diag.Path(name), "neither a .nessus scan nor JSON Lines"+hint)
 	}
 	return true
-}
-
-// newOutput wraps the command's stdout and returns the tracked writer and its
-// buffer, so problem records can follow the good ones in one flush.
-func newOutput(cmd *cobra.Command) (*trackedWriter, *bufio.Writer) {
-	bw := bufio.NewWriterSize(cmd.OutOrStdout(), 64<<10)
-	return &trackedWriter{w: bw}, bw
-}
-
-// finish flushes and turns a failed write or a reported problem into the
-// command's exit.
-func finish(out *trackedWriter, bw *bufio.Writer, d *diag.Diag) error {
-	if err := bw.Flush(); err != nil {
-		out.err = true
-	}
-	if out.failed() || d.Failed() {
-		return cli.ErrProblems
-	}
-	return nil
 }
 
 // trackedWriter remembers a failed write, so a closed stdout stops reading.

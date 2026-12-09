@@ -18,18 +18,20 @@ import (
 // versions are, is needed.
 func assetsCommand() *cobra.Command {
 	var packages bool
+	var plain bool
 	cmd := &cobra.Command{
 		Use:         "assets [<scan.nessus>...]",
 		Short:       "Emit host, component and service records for every Host",
-		Example:     "nessie assets [--packages] <scan.nessus>... | -",
+		Example:     "nessie assets [--packages] [--plain] <scan.nessus>... | -",
 		Annotations: assetAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "assets", func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
+			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, d *diag.Diag) {
 				writeAssets(w, path, src, packages, d)
 			})
 		},
 	}
 	cmd.Flags().BoolVar(&packages, "packages", false, "Include each host's installed package list as software components")
+	addPlainFlag(cmd, &plain)
 	return cmd
 }
 

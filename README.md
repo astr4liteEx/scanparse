@@ -70,8 +70,11 @@ nessie items --min-severity medium scan.nessus    # medium and above, one row pe
 nessie results scan.nessus | jq -c 'select(.severity == "critical")' | nessie items
 ```
 
-Each command writes JSON Lines. Terminal tables and `--plain` belong to the
-next step of the rebuild (5.5); `--json` already asks for JSON Lines.
+Each command writes JSON Lines to a pipe or file. On a terminal it draws
+tables from the same lines instead; `--json` asks for records anyway.
+`--plain` leaves the record world for another tool: one target per line,
+such as `192.0.2.10:443`, with problems on stderr only. `nessie table` draws
+records piped to it, and passes them on unchanged off a terminal.
 
 > [!TIP]
 > Most of a big scan is informational Results. `--min-severity low` drops them while reading, before anything else sees them.
@@ -91,6 +94,7 @@ nessie <verb> [flags] [scan.nessus...]
 | `items` | scans or results | observations grouped by scanner and `check_id` (`nessus-item` with `--raw`) |
 | `merge` | scans or results | observations de-duplicated across scans, the later scan winning (`nessus-result` with `--raw`) |
 | `diff <old> <new>` | scans or results | each observation marked `new`, `present` (with what `changed`), `fixed` or `host-missing`; `--raw` marks lossless Results |
+| `table` | records | the same records off a terminal, or tables on one |
 | `help [verb]` | | the built-ins and the extensions on `PATH` |
 | `version` | | nessie's version and its record schema versions |
 
@@ -101,7 +105,7 @@ zcat scan.nessus.gz | nessie results
 unzip -p export.zip scan.nessus | nessie scan
 ```
 
-**Flags.** `--raw` reads and writes the lossless scanner kinds instead of observations. `--output` adds each Result's `plugin_output`, or an observation's `evidence`. `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. `assets --packages` adds each host's distribution packages as software components. `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
+**Flags.** `--raw` reads and writes the lossless scanner kinds instead of observations. `--output` adds each Result's `plugin_output`, or an observation's `evidence`. `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. `assets --packages` adds each host's distribution packages as software components. `--plain` prints each record's main target, a host or `host:port`, and sends problems to stderr only; it is for another tool, never for a pipe between these tools. `results`, `hosts`, `assets`, `items`, `merge` and `diff` take it (`items` only in shared mode). `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
 
 **Exit codes.** 0 when all went well; 1 when the input had problems, reported on stderr with file and line while nessie carries on with the next record or file; 2 for usage errors. Input errors also appear as error-level `problem` records after the good records. `diff` exits 0 whatever changed: test its output with `jq -e`.
 
@@ -152,13 +156,13 @@ xmllint --xpath 'string(//ReportItem[@pluginID="19506"]/plugin_output)' scan.nes
 
 ## Extensions
 
-`nessie <verb>` runs a built-in if there is one, otherwise the first `nessie-<verb>` on `PATH`, with the same arguments, stdin and stdout, and `NESSIE_BIN` set to nessie's own path. `nessie help` lists them all. The protocol is [rpt's](https://github.com/astr4liteEx/rpt/blob/main/docs/plugin-protocol.md). Drawing record extensions as tables on a terminal follows in step 5.5.
+`nessie <verb>` runs a built-in if there is one, otherwise the first `nessie-<verb>` on `PATH`, with the same arguments, stdin and stdout, and `NESSIE_BIN` set to nessie's own path. `nessie help` lists them all. The protocol is [rpt's](https://github.com/astr4liteEx/rpt/blob/main/docs/plugin-protocol.md). On a terminal, an extension that describes its output as records has those records drawn as tables, as the built-ins' are.
 
 The starters take scans (read through `nessie results`) or a results stream; `filter` matches observations by default, and the others use `--raw`:
 
 | Extension | What it does |
 | --- | --- |
-| `nessie services` | one `nessus-service` per Host, port and protocol, with the plugins that fired there; `svc_name` from Service Detection when it ran |
+| `nessie services` | one `nessus-service` per Host, port and protocol, with the plugins that fired there; `svc_name` from Service Detection when it ran; `--plain` prints `host:port` |
 | `nessie filter` | keeps matching Results: `--plugin-id`, `--family`, `--host` (name, ip, fqdn or IPv4 CIDR), `--port`, `--protocol`, `--cve`, `--min-severity`, `--max-severity`, `--exploit-available`, `--where '<jq>'`. Comma lists match any; flags must all match |
 | `nessie search` | keeps Results whose name, elements or output match a regex; `-i`, `--in cve,synopsis` |
 | `nessie scope` | one rpt `scope` record per Host: `nessie scope scan.nessus \| rpt scope add` |
@@ -173,9 +177,7 @@ problem does not itself change an extension's exit code.
 Web services for [nuclei](https://github.com/projectdiscovery/nuclei):
 
 ```sh
-nessie services scan.nessus \
-  | jq -r 'select(.svc_name | test("^(www|https?)$")) | "\(.host.fqdn // .host.ip // .host.name):\(.port)"' \
-  | nuclei -l -
+nessie services --plain scan.nessus | nuclei -l -
 ```
 
 Every CVE in a scan, once:

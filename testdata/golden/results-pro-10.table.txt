@@ -1,0 +1,19 @@
+╭────────────┬──────────┬──────────┬────────┬───────────────────────────────────────────────╮
+│ HOST       │ PORT     │ SEVERITY │ CHECK  │ NAME                                          │
+├────────────┼──────────┼──────────┼────────┼───────────────────────────────────────────────┤
+│ 192.0.2.10 │ -        │ info     │ 19506  │ Nessus Scan Information                       │
+│ 192.0.2.10 │ 445/tcp  │ info     │ 10335  │ Nessus TCP scanner                            │
+│ 192.0.2.10 │ 3389/tcp │ info     │ 10335  │ Nessus TCP scanner                            │
+│ 192.0.2.10 │ 3389/tcp │ info     │ 22964  │ Service Detection                             │
+│ 192.0.2.10 │ 161/udp  │ info     │ 34277  │ Nessus UDP Scanner                            │
+│ 192.0.2.10 │ -        │ info     │ 10114  │ ICMP Timestamp Request Remote Date Disclosure │
+│ 192.0.2.10 │ 3389/tcp │ medium   │ 57582  │ SSL Self-Signed Certificate                   │
+│ 192.0.2.10 │ 3389/tcp │ medium   │ 57582  │ SSL Self-Signed Certificate                   │
+│ 192.0.2.10 │ 445/tcp  │ critical │ 201010 │ Fixture Critical SMB Flaw & More              │
+│ 192.0.2.20 │ 22/tcp   │ info     │ 10335  │ Nessus TCP scanner                            │
+│ 192.0.2.20 │ 443/tcp  │ info     │ 10335  │ Nessus TCP scanner                            │
+│ 192.0.2.20 │ 443/tcp  │ medium   │ 104743 │ TLS Version 1.0 Protocol Detection            │
+│ 192.0.2.20 │ 443/tcp  │ medium   │ 57582  │ SSL Self-Signed Certificate                   │
+│ 192.0.2.30 │ 80/tcp   │ high     │ 156899 │ Fixture Web Server Outdated                   │
+╰────────────┴──────────┴──────────┴────────┴───────────────────────────────────────────────╯
+14 results · critical 1 · high 1 · medium 4 · info 8
