@@ -7,6 +7,12 @@ cd "$(dirname "$0")/.."
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test -q
+echo "check: gofmt"
+test -z "$(gofmt -l .)"
+echo "check: go vet"
+go vet ./...
+echo "check: go test"
+go test -count=1 ./...
 if command -v cargo-audit >/dev/null 2>&1; then
     cargo audit -q
 else
