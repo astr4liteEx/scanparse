@@ -196,9 +196,7 @@ func itemRecords(g *itemGroup, max int, d *diag.Diag) []*jsonobj.Object {
 
 // sharedGroup is one (scanner, check_id) group of shared observations.
 type sharedGroup struct {
-	scanner string
-	checkID string
-	recs    []*stream.Result
+	recs []*stream.Result
 }
 
 // Items is the items verb: Results grouped by scanner and check_id.
@@ -233,7 +231,7 @@ func (v *Items) Read(w io.Writer, path string, src *bufio.Reader, format input.F
 				if !ok {
 					i = len(v.shared)
 					v.sharedAt[key] = i
-					v.shared = append(v.shared, &sharedGroup{scanner: key[0], checkID: key[1]})
+					v.shared = append(v.shared, &sharedGroup{})
 				}
 				v.shared[i].recs = append(v.shared[i].recs, r)
 				return !v.closed
