@@ -66,8 +66,9 @@ type Format struct {
 }
 
 // Sniff looks at the first non-whitespace byte, consuming a UTF-8 BOM and
-// leading whitespace. '<' is XML and '{' is JSON Lines. It leaves the first
-// byte of the input unread.
+// leading whitespace. '<' is XML and '{' is JSON Lines; for XML it also peeks
+// at the root element to name the scanner. It leaves the rest of the input
+// unread.
 func Sniff(r *bufio.Reader) (Format, error) {
 	first := true
 	for {
