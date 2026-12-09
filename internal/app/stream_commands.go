@@ -67,7 +67,7 @@ func mergeCommand() *cobra.Command {
 			if err := m.read(args, v.Read); err != nil {
 				return err
 			}
-			return m.finish(func(w io.Writer, _ *diag.Diag) bool { return v.Write(w) })
+			return m.finish(func(w io.Writer, d *diag.Diag) bool { return v.Write(w, d) })
 		},
 	}
 	cmd.Flags().BoolVar(&output, "output", false, "Include each Result's plugin_output (evidence)")
@@ -117,7 +117,7 @@ func diffCommand() *cobra.Command {
 			}) {
 				return finishProblems(out, bw, d)
 			}
-			v.Finish(out)
+			v.Finish(out, d)
 			return finishProblems(out, bw, d)
 		},
 	}

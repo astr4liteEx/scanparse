@@ -111,6 +111,22 @@ func TestMixedObservationAndRawStreams(t *testing.T) {
 	}
 }
 
+func TestRawModeRefusesObservationsWithoutNumericCheckIDs(t *testing.T) {
+	obs := `{"kind":"observation","schema_version":1,"scanner":"nuclei","check_id":"CVE-2021-41773","title":"t","target":{"host":"h"}}`
+	for _, args := range [][]string{{"merge", "--raw"}, {"items", "--raw"}} {
+		got := runInvoke(t, []byte(obs+"\n"), args...)
+		if got.code != 1 {
+			t.Errorf("%v exit = %d, want 1; stderr = %q", args, got.code, got.stderr)
+		}
+		if !strings.Contains(got.stderr, "is not a Nessus plugin ID") {
+			t.Errorf("%v stderr = %q", args, got.stderr)
+		}
+		if !strings.Contains(got.stdout, `"kind":"problem"`) {
+			t.Errorf("%v problem record missing: %s", args, got.stdout)
+		}
+	}
+}
+
 func TestInvalidObservationRecordsAreReported(t *testing.T) {
 	valid := `{"kind":"observation","schema_version":1,"scanner":"nessus","check_id":"1","title":"t","target":{"host":"h"}}`
 	other := `{"kind":"nuclei-result","x":1}`

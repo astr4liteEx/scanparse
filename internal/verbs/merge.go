@@ -66,15 +66,19 @@ func (v *Merge) Read(w io.Writer, path string, src *bufio.Reader, format input.F
 	return !v.closed
 }
 
-// Write emits the kept Results in first-seen key order.
-func (v *Merge) Write(w io.Writer) bool {
+// Write emits the kept Results in first-seen key order. A record that
+// cannot be converted is reported and the rest are still written.
+func (v *Merge) Write(w io.Writer, d *diag.Diag) bool {
+	ok := true
 	for _, key := range v.order {
 		slot := v.kept[key]
 		for _, r := range slot.recs {
 			if v.raw {
 				obj, err := r.Raw()
 				if err != nil {
-					return false
+					d.Error(diag.None(), "dropping a record: "+err.Error())
+					ok = false
+					continue
 				}
 				if err := writeValue(w, obj); err != nil {
 					return false
@@ -83,12 +87,14 @@ func (v *Merge) Write(w io.Writer) bool {
 			}
 			obs, err := r.Shared()
 			if err != nil {
-				return false
+				d.Error(diag.None(), "dropping a record: "+err.Error())
+				ok = false
+				continue
 			}
 			if err := ckrecord.Emit(w, obs); err != nil {
 				return false
 			}
 		}
 	}
-	return true
+	return ok
 }

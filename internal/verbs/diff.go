@@ -168,14 +168,14 @@ func (v *Diff) ReadNew(w io.Writer, path string, src *bufio.Reader, format input
 					v.byKey[key] = queue[1:]
 					if old := v.old[idx]; old != nil {
 						v.old[idx] = nil
-						if !v.writeMarked(w, r, old, "present", true) {
+						if !v.writeMarked(w, r, old, "present", true, d) {
 							v.closed = true
 						}
 						return !v.closed
 					}
 				}
 			}
-			if !v.writeMarked(w, r, nil, "new", false) {
+			if !v.writeMarked(w, r, nil, "new", false, d) {
 				v.closed = true
 			}
 		case stream.PassEvent:
@@ -190,16 +190,18 @@ func (v *Diff) ReadNew(w io.Writer, path string, src *bufio.Reader, format input
 
 // writeMarked writes r marked state. When compare is true, old is the
 // matching old-side record and its changed members are reported.
-func (v *Diff) writeMarked(w io.Writer, r, old *stream.Result, state string, compare bool) bool {
+func (v *Diff) writeMarked(w io.Writer, r, old *stream.Result, state string, compare bool, d *diag.Diag) bool {
 	if v.raw {
 		obj, err := r.Raw()
 		if err != nil {
+			d.Error(diag.None(), "dropping a record: "+err.Error())
 			return false
 		}
 		var changes []string
 		if compare {
 			oldObj, err := old.Raw()
 			if err != nil {
+				d.Error(diag.None(), "dropping a record: "+err.Error())
 				return false
 			}
 			changes = changedRaw(oldObj, obj)
@@ -208,12 +210,14 @@ func (v *Diff) writeMarked(w io.Writer, r, old *stream.Result, state string, com
 	}
 	obs, err := r.Shared()
 	if err != nil {
+		d.Error(diag.None(), "dropping a record: "+err.Error())
 		return false
 	}
 	var changes []string
 	if compare {
 		oldObs, err := old.Shared()
 		if err != nil {
+			d.Error(diag.None(), "dropping a record: "+err.Error())
 			return false
 		}
 		changes = changedShared(oldObs, obs)
@@ -222,7 +226,7 @@ func (v *Diff) writeMarked(w io.Writer, r, old *stream.Result, state string, com
 }
 
 // Finish writes the old Results the new side didn't have.
-func (v *Diff) Finish(w io.Writer) bool {
+func (v *Diff) Finish(w io.Writer, d *diag.Diag) bool {
 	for i, r := range v.old {
 		if r == nil {
 			continue
@@ -231,7 +235,7 @@ func (v *Diff) Finish(w io.Writer) bool {
 		if !v.seenHosts[v.oldHost[i]] {
 			state = "host-missing"
 		}
-		if !v.writeMarked(w, r, nil, state, false) {
+		if !v.writeMarked(w, r, nil, state, false, d) {
 			return false
 		}
 	}
