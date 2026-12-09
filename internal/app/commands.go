@@ -12,6 +12,7 @@ import (
 	"github.com/astr4liteEx/chainkit/cli"
 
 	"github.com/astr4liteEx/nessie/internal/diag"
+	"github.com/astr4liteEx/nessie/internal/input"
 	"github.com/astr4liteEx/nessie/internal/nessus"
 	"github.com/astr4liteEx/nessie/internal/record"
 	"github.com/astr4liteEx/nessie/internal/verbs"
@@ -83,22 +84,70 @@ func scanCommand() *cobra.Command {
 // go to stderr as they happen and to stdout after every good record, as the
 // Rust version does.
 func runSources(cmd *cobra.Command, args []string, verb string, each source) error {
-	names, err := inputNames(args, cli.IsTerminal(cmd.InOrStdin()))
+	names, err := input.Names(args, cli.IsTerminal(cmd.InOrStdin()))
 	if err != nil {
 		return cli.Usagef("%s: %v", verb, err)
 	}
 	d := diag.New(cmd.ErrOrStderr())
-	out := &trackedWriter{w: bufio.NewWriterSize(cmd.OutOrStdout(), 64<<10)}
+	out, bw := newOutput(cmd)
 	for _, name := range names {
-		if !eachInput(out, name, cmd.InOrStdin(), verb, each, d) {
+		if !eachScanInput(out, name, cmd.InOrStdin(), verb, each, d) {
 			break
 		}
 	}
-	bw := out.w.(*bufio.Writer)
 	for _, p := range d.Problems() {
 		bw.Write(record.AppendProblem(nil, p))
 		bw.WriteByte('\n')
 	}
+	return finish(out, bw, d)
+}
+
+// eachScanInput opens one input, refuses what a scan-only verb can't read,
+// and runs the verb on a scan. It returns false when the output closed.
+func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each source, d *diag.Diag) bool {
+	src, err := input.Open(name, stdin)
+	if err != nil {
+		d.Error(diag.Path(name), "can't read: "+readError(err))
+		return true
+	}
+	defer src.Close()
+	br := bufio.NewReaderSize(src, 64<<10)
+	format, err := input.Sniff(br)
+	if err != nil {
+		d.Error(diag.Path(name), "can't read: "+readError(err))
+		return true
+	}
+	switch format.Kind {
+	case input.XML:
+		each(w, name, br, d)
+		if tw, ok := w.(*trackedWriter); ok {
+			return !tw.failed()
+		}
+		return true
+	case input.JSONL:
+		d.Error(diag.Path(name), fmt.Sprintf("this is a JSON Lines stream, not a .nessus scan: %s reads the scan itself", verb))
+	case input.Empty:
+		d.Error(diag.Path(name), "not a Nessus scan: the input is empty")
+	case input.Other:
+		hint := ""
+		if format.First == 'P' || format.First == 0x1f {
+			hint = " (compressed? pipe it through zcat or unzip -p)"
+		}
+		d.Error(diag.Path(name), "neither a .nessus scan nor JSON Lines"+hint)
+	}
+	return true
+}
+
+// newOutput wraps the command's stdout and returns the tracked writer and its
+// buffer, so problem records can follow the good ones in one flush.
+func newOutput(cmd *cobra.Command) (*trackedWriter, *bufio.Writer) {
+	bw := bufio.NewWriterSize(cmd.OutOrStdout(), 64<<10)
+	return &trackedWriter{w: bw}, bw
+}
+
+// finish flushes and turns a failed write or a reported problem into the
+// command's exit.
+func finish(out *trackedWriter, bw *bufio.Writer, d *diag.Diag) error {
 	if err := bw.Flush(); err != nil {
 		out.err = true
 	}
@@ -106,48 +155,6 @@ func runSources(cmd *cobra.Command, args []string, verb string, each source) err
 		return cli.ErrProblems
 	}
 	return nil
-}
-
-// eachInput opens one input, refuses what this verb can't read, and runs the
-// verb on a scan. It returns false when the output closed.
-func eachInput(w io.Writer, name string, stdin io.Reader, verb string, each source, d *diag.Diag) bool {
-	var src io.Reader
-	if name == "-" {
-		src = stdin
-	} else {
-		f, err := open(name)
-		if err != nil {
-			d.Error(diag.Path(name), "can't read: "+readError(err))
-			return true
-		}
-		defer f.Close()
-		src = f
-	}
-	br := bufio.NewReaderSize(src, 64<<10)
-	format, err := sniff(br)
-	if err != nil {
-		d.Error(diag.Path(name), "can't read: "+readError(err))
-		return true
-	}
-	switch format.kind {
-	case formatXML:
-		each(w, name, br, d)
-		if tw, ok := w.(*trackedWriter); ok {
-			return !tw.failed()
-		}
-		return true
-	case formatJSONL:
-		d.Error(diag.Path(name), fmt.Sprintf("this is a JSON Lines stream, not a .nessus scan: %s reads the scan itself", verb))
-	case formatEmpty:
-		d.Error(diag.Path(name), "not a Nessus scan: the input is empty")
-	case formatOther:
-		hint := ""
-		if format.byte == 'P' || format.byte == 0x1f {
-			hint = " (compressed? pipe it through zcat or unzip -p)"
-		}
-		d.Error(diag.Path(name), "neither a .nessus scan nor JSON Lines"+hint)
-	}
-	return true
 }
 
 // trackedWriter remembers a failed write, so a closed stdout stops reading.
@@ -179,7 +186,3 @@ func readError(err error) string {
 	}
 	return err.Error()
 }
-
-var errNoInput = errors.New("no input: name a scan, or pipe one in")
-
-var errStdinTwice = errors.New("stdin can be read once: give - at most once")

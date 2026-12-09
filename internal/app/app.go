@@ -43,6 +43,9 @@ func newTool() *cli.Tool {
 			resultsCommand(),
 			hostsCommand(),
 			scanCommand(),
+			itemsCommand(),
+			mergeCommand(),
+			diffCommand(),
 		},
 	}
 }
