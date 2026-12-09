@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun [ <!ENTITY injected "not allowed"> ]>
+<!-- Hand-written hostile fixture: a DTD entity must be refused. -->
+<nmaprun scanner="nmap" start="1700000200">
+<host><status state="up"/><address addr="192.0.2.14" addrtype="ipv4"/></host>
+</nmaprun>

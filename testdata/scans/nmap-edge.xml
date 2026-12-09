@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<!-- Hand-written synthetic nmap output for edge cases, not a real scan. -->
+<nmaprun scanner="nmap" args="nmap -sV 192.0.2.0/28" start="1700000100" version="7.94" xmloutputversion="1.05">
+<host starttime="1700000101" endtime="1700000102">
+  <status state="up" reason="arp-response"/>
+  <address addr="02:00:00:00:00:30" addrtype="mac" vendor="Example Networks"/>
+  <ports>
+    <port protocol="tcp" portid="22">
+      <state state="open" reason="syn-ack"/>
+      <service name="ssh" product="OpenSSH" version="9.6p1"/>
+    </port>
+  </ports>
+</host>
+<host starttime="1700000103" endtime="1700000104">
+  <status state="up" reason="arp-response"/>
+  <address addr="192.0.2.13" addrtype="ipv4"/>
+  <hostnames><hostname name="edge.example.test" type="PTR"/></hostnames>
+  <ports>
+    <port protocol="tcp" portid="not-a-number">
+      <state state="open"/>
+    </port>
+    <port protocol="tcp" portid="8443">
+      <state state="open" reason="syn-ack"/>
+      <service name="https-alt" product="Example" version="1.0"/>
+    </port>
+    <port protocol="tcp" portid="8443">
+      <state state="open" reason="syn-ack"/>
+      <service name="https-alt" product="Other" version="2.0"/>
+    </port>
+    <port protocol="sctp" portid="3868">
+      <state state="open"/>
+      <service name="diameter"/>
+    </port>
+    <port protocol="tcp" portid="9000">
+      <state state="open" reason="syn-ack"/>
+      <script output="a script without an id"/>
+    </port>
+  </ports>
+</host>
+<runstats><finished time="1700000105"/><hosts up="2" down="0" total="2"/></runstats>
+</nmaprun>
