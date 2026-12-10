@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/diag"
 )
 
 type Collect struct {

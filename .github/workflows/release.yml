@@ -22,7 +22,7 @@ jobs:
       # which repeats the release title.
       - run: |
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
-            --title "nessie $GITHUB_REF_NAME" \
+            --title "scanparse $GITHUB_REF_NAME" \
             --notes "$(git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME")"
         env:
           GH_TOKEN: ${{ github.token }}

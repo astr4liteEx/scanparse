@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
 )
 
 // streamCases are the Rust golden cases for items, merge and diff.
@@ -78,10 +78,10 @@ func TestOtherKindsPassThroughAndBadLinesAreReported(t *testing.T) {
 	if !strings.Contains(lines[1], `"kind":"observation"`) {
 		t.Errorf("second line = %s", lines[1])
 	}
-	if !strings.Contains(got.stderr, "nessie: -:2: invalid JSON") {
+	if !strings.Contains(got.stderr, "scanparse: -:2: invalid JSON") {
 		t.Errorf("stderr = %q", got.stderr)
 	}
-	if !strings.Contains(got.stderr, "nessie: -:3: dropping a record: nessus-result schema_version 2 is newer") {
+	if !strings.Contains(got.stderr, "scanparse: -:3: dropping a record: nessus-result schema_version 2 is newer") {
 		t.Errorf("stderr = %q", got.stderr)
 	}
 }

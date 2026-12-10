@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # release.sh builds the release archives for the tag at HEAD:
-# dist/nessie_<version>_linux_<arch>.tar.gz and dist/SHA256SUMS. Each archive
-# unpacks to one folder: bin/ (nessie and the starter extensions, nessie.jq
+# dist/scanparse_<version>_linux_<arch>.tar.gz and dist/SHA256SUMS. Each archive
+# unpacks to one folder: bin/ (scanparse and the starter extensions, scanparse.jq
 # inlined and the version stamped), schema/, install.sh (not executable, so
 # gah doesn't install it), README.md and LICENSE. It refuses to run on a
 # dirty tree, off a v* tag, or when the tag isn't v + the version in
@@ -26,12 +26,12 @@ fi
 rm -rf dist
 mkdir -p dist
 for arch in amd64 arm64; do
-	name=nessie_${version}_linux_${arch}
+	name=scanparse_${version}_linux_${arch}
 	dir=$(mktemp -d)
 	mkdir -p "$dir/$name/bin" "$dir/$name/schema"
 	GOMAXPROCS=1 GOFLAGS=-p=1 CGO_ENABLED=0 GOOS=linux GOARCH=$arch \
-		go build -trimpath -ldflags="-s -w" -o "$dir/$name/bin/nessie" ./cmd/nessie
-	for ext in extensions/nessie-*; do
+		go build -trimpath -ldflags="-s -w" -o "$dir/$name/bin/scanparse" ./cmd/scanparse
+	for ext in extensions/scanparse-*; do
 		scripts/stamp-extension.sh "$ext" "$version" > "$dir/$name/bin/$(basename "$ext")"
 		chmod 755 "$dir/$name/bin/$(basename "$ext")"
 	done

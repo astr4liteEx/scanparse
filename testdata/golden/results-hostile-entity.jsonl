@@ -1,1 +1,1 @@
-{"kind":"problem","path":"testdata/scans/hostile/entity.nessus","rule":"input","level":"error","message":"refusing an ENTITY declaration (a DTD in a scan is never needed)","command":"nessie","line":4}
+{"kind":"problem","path":"testdata/scans/hostile/entity.nessus","rule":"input","level":"error","message":"refusing an ENTITY declaration (a DTD in a scan is never needed)","command":"scanparse","line":4}

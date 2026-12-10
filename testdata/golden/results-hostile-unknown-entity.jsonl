@@ -1,1 +1,1 @@
-{"kind":"problem","path":"testdata/scans/hostile/unknown-entity.nessus","rule":"input","level":"error","message":"unknown entity &nbsp;: only the five predefined entities and numeric references exist without a DTD","command":"nessie","line":1}
+{"kind":"problem","path":"testdata/scans/hostile/unknown-entity.nessus","rule":"input","level":"error","message":"unknown entity &nbsp;: only the five predefined entities and numeric references exist without a DTD","command":"scanparse","line":1}

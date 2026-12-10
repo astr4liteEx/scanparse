@@ -5,8 +5,8 @@ import (
 
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/nmap"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/nmap"
 )
 
 // writeNmapResults emits one shared observation per NSE script. A truncated

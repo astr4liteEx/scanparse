@@ -9,14 +9,14 @@ import (
 )
 
 // TestRustParityCommands compares the whole command line with the Rust
-// reference binary, set in NESSIE_RUST: every scan fixture through results,
+// reference binary, set in SCANPARSE_RUST: every scan fixture through results,
 // hosts and scan, the flags, several inputs, stdin and a truncated scan.
 // TestRustParityStreams compares items, merge and diff with the Rust
 // reference binary, on scans and on the streams the Rust results verb emits.
 func TestRustParityStreams(t *testing.T) {
-	rust := os.Getenv("NESSIE_RUST")
+	rust := os.Getenv("SCANPARSE_RUST")
 	if rust == "" {
-		t.Skip("set NESSIE_RUST to the Rust reference binary to compare outputs")
+		t.Skip("set SCANPARSE_RUST to the Rust reference binary to compare outputs")
 	}
 	rust, err := filepath.Abs(rust)
 	if err != nil {
@@ -89,9 +89,9 @@ func withoutRaw(args []string) []string {
 }
 
 func TestRustParityCommands(t *testing.T) {
-	rust := os.Getenv("NESSIE_RUST")
+	rust := os.Getenv("SCANPARSE_RUST")
 	if rust == "" {
-		t.Skip("set NESSIE_RUST to the Rust reference binary to compare outputs")
+		t.Skip("set SCANPARSE_RUST to the Rust reference binary to compare outputs")
 	}
 	rust, err := filepath.Abs(rust)
 	if err != nil {

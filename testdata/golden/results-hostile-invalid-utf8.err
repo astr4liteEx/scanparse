@@ -1,2 +1,2 @@
 exit 0
-nessie: testdata/scans/hostile/invalid-utf8.nessus: warning: replaced 2 invalid UTF-8 sequence(s) with U+FFFD
+scanparse: testdata/scans/hostile/invalid-utf8.nessus: warning: replaced 2 invalid UTF-8 sequence(s) with U+FFFD

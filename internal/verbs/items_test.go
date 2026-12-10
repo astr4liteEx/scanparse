@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
-	"github.com/astr4liteEx/nessie/internal/stream"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/stream"
 )
 
 func testResult(t *testing.T, host, output string) *stream.Result {

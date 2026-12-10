@@ -8,7 +8,7 @@ import (
 
 	"github.com/astr4liteEx/chainkit/term"
 
-	"github.com/astr4liteEx/nessie/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
 )
 
 // tableProfile names the kinds one command draws. Every command's output is

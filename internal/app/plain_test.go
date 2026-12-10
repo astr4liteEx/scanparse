@@ -50,7 +50,7 @@ func TestPlainKeepsProblemsOffStdout(t *testing.T) {
 	if got.code != 1 {
 		t.Fatalf("exit = %d, want 1", got.code)
 	}
-	if !strings.Contains(got.stderr, "nessie: -:") && !strings.Contains(got.stderr, "nessie: testdata") {
+	if !strings.Contains(got.stderr, "scanparse: -:") && !strings.Contains(got.stderr, "scanparse: testdata") {
 		t.Errorf("stderr = %q", got.stderr)
 	}
 	if got.stdout == "" || strings.Contains(got.stdout, `{"`) || strings.Contains(got.stdout, `"kind"`) {

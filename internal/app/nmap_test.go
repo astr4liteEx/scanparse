@@ -7,7 +7,7 @@ import (
 
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/shared"
+	"github.com/astr4liteEx/scanparse/internal/shared"
 )
 
 const nmapBasic = "testdata/scans/nmap-basic.xml"

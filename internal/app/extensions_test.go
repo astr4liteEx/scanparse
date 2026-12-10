@@ -14,11 +14,11 @@ import (
 // TestExtensionHelper is the process the extension tests start, so an
 // extension can replace it through syscall.Exec as it does in production.
 func TestExtensionHelper(t *testing.T) {
-	if os.Getenv("NESSIE_APP_HELPER") != "1" {
+	if os.Getenv("SCANPARSE_APP_HELPER") != "1" {
 		return
 	}
 	var args []string
-	if raw := os.Getenv("NESSIE_APP_ARGS"); raw != "" {
+	if raw := os.Getenv("SCANPARSE_APP_ARGS"); raw != "" {
 		args = strings.Split(raw, "\x1f")
 	}
 	os.Exit(Run(context.Background(), args, os.Stdin, os.Stdout, os.Stderr))
@@ -42,17 +42,17 @@ func extensionPath(dirs ...string) string {
 	return strings.Join(append(parts, "/usr/bin", "/bin"), ":")
 }
 
-// invokeExtension starts the helper process, which runs nessie with args.
+// invokeExtension starts the helper process, which runs scanparse with args.
 func invokeExtension(t *testing.T, path string, stdin []byte, args ...string) result {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestExtensionHelper$")
 	cmd.Env = append(os.Environ(),
-		"NESSIE_APP_HELPER=1",
-		"NESSIE_APP_ARGS="+strings.Join(args, "\x1f"),
+		"SCANPARSE_APP_HELPER=1",
+		"SCANPARSE_APP_ARGS="+strings.Join(args, "\x1f"),
 		"PATH="+path,
 		"NO_COLOR=1",
 	)
-	cmd.Env = removeEnv(cmd.Env, "ECHO_EXIT", "ECHO_STDIN", "NESSIE_BIN")
+	cmd.Env = removeEnv(cmd.Env, "ECHO_EXIT", "ECHO_STDIN", "SCANPARSE_BIN")
 	cmd.Stdin = strings.NewReader(string(stdin))
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -109,8 +109,8 @@ func TestExtensionsRunTheFirstOnPathWithArgumentsAndNessieBin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got.stderr, "NESSIE_BIN="+self) {
-		t.Fatalf("stderr = %q, want NESSIE_BIN=%s", got.stderr, self)
+	if !strings.Contains(got.stderr, "SCANPARSE_BIN="+self) {
+		t.Fatalf("stderr = %q, want SCANPARSE_BIN=%s", got.stderr, self)
 	}
 	rest := invokeExtension(t, extensionPath("b", "a"), nil, "echo")
 	if !strings.Contains(rest.stdout, `"host":"b"`) {
@@ -121,13 +121,13 @@ func TestExtensionsRunTheFirstOnPathWithArgumentsAndNessieBin(t *testing.T) {
 func TestExtensionsPassStdinAndTheExitCodeThrough(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestExtensionHelper$")
 	cmd.Env = append(os.Environ(),
-		"NESSIE_APP_HELPER=1",
-		"NESSIE_APP_ARGS=echo",
+		"SCANPARSE_APP_HELPER=1",
+		"SCANPARSE_APP_ARGS=echo",
 		"PATH="+extensionPath("a"),
 		"ECHO_STDIN=1",
 		"ECHO_EXIT=3",
 	)
-	cmd.Env = removeEnv(cmd.Env, "NESSIE_BIN")
+	cmd.Env = removeEnv(cmd.Env, "SCANPARSE_BIN")
 	cmd.Stdin = strings.NewReader("piped in\n")
 	out, err := cmd.Output()
 	exit, ok := err.(*exec.ExitError)
@@ -151,11 +151,11 @@ func TestBuiltinsWinAndUnknownVerbsAreUsageErrors(t *testing.T) {
 	if got := invokeExtension(t, extensionPath("a"), nil, "noexec"); got.code != 2 {
 		t.Fatalf("non-executable extension exit = %d", got.code)
 	}
-	// A relative PATH entry is ignored, as rpt does.
+	// A relative PATH entry is ignored, as report does.
 	cmd := exec.Command(os.Args[0], "-test.run=^TestExtensionHelper$")
-	cmd.Env = append(os.Environ(), "NESSIE_APP_HELPER=1", "NESSIE_APP_ARGS=echo",
+	cmd.Env = append(os.Environ(), "SCANPARSE_APP_HELPER=1", "SCANPARSE_APP_ARGS=echo",
 		"PATH=testdata/ext/a:/usr/bin:/bin")
-	cmd.Env = removeEnv(cmd.Env, "NESSIE_BIN")
+	cmd.Env = removeEnv(cmd.Env, "SCANPARSE_BIN")
 	if err := cmd.Run(); err == nil {
 		t.Fatal("relative PATH entry found an extension")
 	}
@@ -184,7 +184,7 @@ func TestHelpJSONListsBuiltinsThenExtensions(t *testing.T) {
 		t.Fatalf("built-in order = %v", names)
 	}
 	if !strings.Contains(echo, `"source":"extension"`) || !strings.Contains(echo, `"version":"9.9.9"`) ||
-		!strings.Contains(echo, `"summary":"Echo for tests"`) || !strings.HasSuffix(field(echo, "path"), "testdata/ext/a/nessie-echo") {
+		!strings.Contains(echo, `"summary":"Echo for tests"`) || !strings.HasSuffix(field(echo, "path"), "testdata/ext/a/scanparse-echo") {
 		t.Fatalf("echo record = %s", echo)
 	}
 	if !strings.Contains(shadowed, `"shadowed":true`) {
@@ -238,8 +238,8 @@ func TestCompletesVerbsAndForwardsToExtensions(t *testing.T) {
 
 func TestExtensionsReceiveSigtermAndExitLikeAShell(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestExtensionHelper$")
-	cmd.Env = append(os.Environ(), "NESSIE_APP_HELPER=1", "NESSIE_APP_ARGS=wait", "PATH="+extensionPath("a"))
-	cmd.Env = removeEnv(cmd.Env, "NESSIE_BIN")
+	cmd.Env = append(os.Environ(), "SCANPARSE_APP_HELPER=1", "SCANPARSE_APP_ARGS=wait", "PATH="+extensionPath("a"))
+	cmd.Env = removeEnv(cmd.Env, "SCANPARSE_BIN")
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)

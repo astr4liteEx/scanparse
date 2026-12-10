@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# nessie-services: one nessus-service record per Host, port and protocol any
-# Result was found on. Part of nessie (https://github.com/astr4liteEx/nessie);
+# scanparse-services: one nessus-service record per Host, port and protocol any
+# Result was found on. Part of scanparse (https://github.com/astr4liteEx/scanparse);
 # needs bash and jq 1.7 or later.
 set -uo pipefail
 VERSION=0.0.0-dev # release.sh stamps the release's version
-NAME=nessie-services
+NAME=scanparse-services
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-LIB='include "nessie";' # release.sh inlines extensions/nessie.jq here
+LIB='include "scanparse";' # release.sh inlines extensions/scanparse.jq here
 
 describe() {
 	cat <<EOF
-{"summary":"List the services found: one record per Host, port and protocol","usage":"nessie services [scan.nessus...] (or a results stream on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source"]}
+{"summary":"List the services found: one record per Host, port and protocol","usage":"scanparse services [scan.nessus...] (or a results stream on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source"]}
 EOF
 }
 
@@ -18,7 +18,7 @@ usage() {
 	cat <<'EOF'
 List the services found: one record per Host, port and protocol
 
-Usage: nessie services [scan.nessus...]   (or a results stream on stdin)
+Usage: scanparse services [scan.nessus...]   (or a results stream on stdin)
 
 Emits nessus-service records: each Host, port and protocol (port 0 aside)
 that any Result names, per scan, with the Nessus plugin IDs that fired
@@ -53,7 +53,7 @@ while (($#)); do
 	-h | --help) usage; exit 0 ;;
 	--plain) plain=1; shift ;;
 	--) shift; files+=("$@"); break ;;
-	-?*) fail 2 "unknown flag $1 (see nessie services --help)" ;;
+	-?*) fail 2 "unknown flag $1 (see scanparse services --help)" ;;
 	*) files+=("$1"); shift ;;
 	esac
 done
@@ -88,7 +88,7 @@ group='
        else . end)'
 run() { jq -nrR -L "$DIR" "$project" | jq -nrR --argjson plain "$plain" --arg name "$NAME" "$group"; }
 if ((${#files[@]})); then
-	"${NESSIE_BIN:-nessie}" results --raw -- "${files[@]}" | run
+	"${SCANPARSE_BIN:-scanparse}" results --raw -- "${files[@]}" | run
 else
 	[[ -t 0 ]] && fail 2 "no input: name a scan, or pipe records in"
 	run

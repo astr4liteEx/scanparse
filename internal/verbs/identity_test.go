@@ -3,7 +3,7 @@ package verbs
 import (
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
 )
 
 func host(t *testing.T, body string) *jsonobj.Object {

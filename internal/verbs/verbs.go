@@ -10,10 +10,10 @@ import (
 
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/nessus"
-	"github.com/astr4liteEx/nessie/internal/record"
-	"github.com/astr4liteEx/nessie/internal/shared"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/record"
+	"github.com/astr4liteEx/scanparse/internal/shared"
 )
 
 const outputBuffer = 64 << 10

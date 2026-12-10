@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# nessie-search: keep the nessus-result records whose text matches a regex.
-# Part of nessie (https://github.com/astr4liteEx/nessie); needs bash and jq
+# scanparse-search: keep the nessus-result records whose text matches a regex.
+# Part of scanparse (https://github.com/astr4liteEx/scanparse); needs bash and jq
 # 1.7 or later.
 set -uo pipefail
 VERSION=0.0.0-dev # release.sh stamps the release's version
-NAME=nessie-search
+NAME=scanparse-search
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-LIB='include "nessie";' # release.sh inlines extensions/nessie.jq here
+LIB='include "scanparse";' # release.sh inlines extensions/scanparse.jq here
 
 describe() {
 	cat <<EOF
-{"summary":"Keep the Results whose name, elements or output match a regex","usage":"nessie search [-i] [--in members] <regex> [scan.nessus...] (or a results stream on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source","filter"]}
+{"summary":"Keep the Results whose name, elements or output match a regex","usage":"scanparse search [-i] [--in members] <regex> [scan.nessus...] (or a results stream on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source","filter"]}
 EOF
 }
 
@@ -18,7 +18,7 @@ usage() {
 	cat <<'EOF'
 Keep the Results whose name, elements or output match a regex
 
-Usage: nessie search [-i] [--in members] <regex> [scan.nessus...]   (or a results stream on stdin)
+Usage: scanparse search [-i] [--in members] <regex> [scan.nessus...]   (or a results stream on stdin)
 
 The regex is jq's (Oniguruma). By default it is tried on plugin_name,
 every elements value and plugin_output; scans are read with their output.
@@ -59,21 +59,21 @@ while (($#)); do
 	--in=*) in=${1#*=}; shift; in=$(printf '%s' "$in" | jq -Rc 'split(",") | map(select(. != ""))') ;;
 	--in) (($# >= 2)) || fail 2 "--in needs a value"; in=$(printf '%s' "$2" | jq -Rc 'split(",") | map(select(. != ""))'); shift 2 ;;
 	--) shift; break ;;
-	-?*) fail 2 "unknown flag $1 (see nessie search --help)" ;;
+	-?*) fail 2 "unknown flag $1 (see scanparse search --help)" ;;
 	*) if ((have_re)); then files+=("$1"); else re=$1; have_re=1; fi; shift ;;
 	esac
 done
 for a in "$@"; do
 	if ((have_re)); then files+=("$a"); else re=$a; have_re=1; fi
 done
-((have_re)) || fail 2 "give a regex: nessie search <regex> [scan.nessus...]"
+((have_re)) || fail 2 "give a regex: scanparse search <regex> [scan.nessus...]"
 
 need_jq
 jq -n --arg re "$re" --arg f "$flags" '"" | test($re; $f)' >/dev/null 2>&1 || fail 2 "not a valid regex: $re"
 prog="$LIB"' lines("'"$NAME"'"; if .rec.kind == "nessus-result" then select(.rec | found($re; $f; $in)) | .raw else .raw end)'
 run() { jq -nrR -L "$DIR" --arg re "$re" --arg f "$flags" --argjson in "$in" "$prog"; }
 if ((${#files[@]})); then
-	"${NESSIE_BIN:-nessie}" results --raw --output -- "${files[@]}" | run
+	"${SCANPARSE_BIN:-scanparse}" results --raw --output -- "${files[@]}" | run
 else
 	[[ -t 0 ]] && fail 2 "no input: name a scan, or pipe records in"
 	run

@@ -1,7 +1,7 @@
 // Package nmap reads nmap XML and maps it to chainkit's shared records.
 //
 // It is a parser for one scanner, alongside internal/nessus. It knows nothing
-// about nessie's commands, identity or diff/merge; it only turns nmap's XML
+// about scanparse's commands, identity or diff/merge; it only turns nmap's XML
 // into hosts, services, operating systems and NSE script observations.
 package nmap
 

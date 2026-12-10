@@ -12,13 +12,13 @@ import (
 	"github.com/astr4liteEx/chainkit/term"
 )
 
-// tableCommand is `nessie table`: a filter that draws records piped to it as
+// tableCommand is `scanparse table`: a filter that draws records piped to it as
 // tables on a terminal and passes them on unchanged elsewhere (T1.7, P2.2).
 func tableCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:         "table",
 		Short:       "Draw records from stdin as tables on a terminal, and pass them on unchanged elsewhere",
-		Example:     "nessie items scan.nessus | nessie table",
+		Example:     "scanparse items scan.nessus | scanparse table",
 		Args:        cobra.NoArgs,
 		Annotations: tableAnnotations(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -120,7 +120,7 @@ func tableOutput(stdout, stderr io.Writer, style term.Style, tables, diff bool) 
 	return term.NewOutput(stdout, stderr, style, term.Options{
 		Tables: tables,
 		Kinds:  profileAll.kinds(diff),
-		Tool:   "nessie",
+		Tool:   "scanparse",
 	})
 }
 

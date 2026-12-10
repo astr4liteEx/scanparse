@@ -7,7 +7,7 @@ import (
 
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/shared"
+	"github.com/astr4liteEx/scanparse/internal/shared"
 )
 
 // TestSharedGoldens checks the default output of the four verbs, which is
@@ -147,8 +147,8 @@ func TestInvalidObservationRecordsAreReported(t *testing.T) {
 		t.Errorf("problems = %d, want 2: %s", strings.Count(got.stdout, `"kind":"problem"`), got.stdout)
 	}
 	for _, want := range []string{
-		"nessie: -:3: dropping a record: line 3: unsupported \"observation\" schema_version 2",
-		"nessie: -:4: dropping a record: observation has no target.host",
+		"scanparse: -:3: dropping a record: line 3: unsupported \"observation\" schema_version 2",
+		"scanparse: -:4: dropping a record: observation has no target.host",
 	} {
 		if !strings.Contains(got.stderr, want) {
 			t.Errorf("stderr %q is missing %q", got.stderr, want)

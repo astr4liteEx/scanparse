@@ -61,7 +61,7 @@ func TestTablePassesRecordsOffATerminal(t *testing.T) {
 	if !strings.Contains(lines[4], `"rule":"input"`) || !strings.Contains(lines[4], `"line":5`) {
 		t.Errorf("problem record = %s", lines[4])
 	}
-	if !strings.Contains(got.stderr, "nessie: -:5:") {
+	if !strings.Contains(got.stderr, "scanparse: -:5:") {
 		t.Errorf("stderr = %q", got.stderr)
 	}
 }

@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # setup.sh rebuilds the scratch data the README demo tapes record against,
-# in /tmp/nessie-demo (wiped first, so each recording starts the same). Run
+# in /tmp/scanparse-demo (wiped first, so each recording starts the same). Run
 # it from anywhere before each `vhs docs/demo/<name>.tape`. Nothing outside
-# /tmp/nessie-demo is touched. Needs Go, python3 and jq.
+# /tmp/scanparse-demo is touched. Needs Go, python3 and jq.
 #
 # The two scans are invented: documentation addresses (192.0.2.0/24),
 # example.test names and made-up output. last.nessus is an older scan of the
-# same network, so nessie diff has something new, fixed and missing to show.
+# same network, so scanparse diff has something new, fixed and missing to show.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-demo=/tmp/nessie-demo
+demo=/tmp/scanparse-demo
 rm -rf "$demo"
 mkdir -p "$demo/bin"
 
-GOMAXPROCS=1 GOFLAGS=-p=1 go build -o "$demo/bin/nessie" ./cmd/nessie
-cp extensions/nessie-* extensions/nessie.jq "$demo/bin/"
+GOMAXPROCS=1 GOFLAGS=-p=1 go build -o "$demo/bin/scanparse" ./cmd/scanparse
+cp extensions/scanparse-* extensions/scanparse.jq "$demo/bin/"
 
 python3 -I - "$demo" <<'PY'
 import sys
@@ -106,5 +106,5 @@ with open(f"{demo}/last.nessus", "w") as f:
                  drop={("web01", 22, 201194), ("web02", 22, 201194)}))
 PY
 
-PATH="$demo/bin:$PATH" nessie scan "$demo/last.nessus" "$demo/this.nessus" --json | jq -c '{name, hosts, results: .results.total}'
+PATH="$demo/bin:$PATH" scanparse scan "$demo/last.nessus" "$demo/this.nessus" --json | jq -c '{name, hosts, results: .results.total}'
 echo "setup.sh: demo data in $demo"

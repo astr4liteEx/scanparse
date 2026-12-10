@@ -11,17 +11,17 @@ import (
 
 	"github.com/astr4liteEx/chainkit/cli"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/input"
-	"github.com/astr4liteEx/nessie/internal/nessus"
-	"github.com/astr4liteEx/nessie/internal/verbs"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/input"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/verbs"
 )
 
 // source writes the records of one scan. scanner is the parsed XML root's
 // scanner (nessus or nmap); an unknown XML root keeps the Nessus error path.
 type source func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag)
 
-// resultsCommand is `nessie results`: one observation per Nessus Result or
+// resultsCommand is `scanparse results`: one observation per Nessus Result or
 // nmap NSE script, or one lossless nessus-result per ReportItem with --raw.
 func resultsCommand() *cobra.Command {
 	var output bool
@@ -31,7 +31,7 @@ func resultsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "results [<scan>...]",
 		Short:       "Emit one observation per Result or NSE script, or a lossless nessus-result with --raw",
-		Example:     "nessie results [--raw] [--output] [--plain] [--min-severity S] <scan>... | -",
+		Example:     "scanparse results [--raw] [--output] [--plain] [--min-severity S] <scan>... | -",
 		Annotations: scanSourceAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts := nessus.Options{Output: output}
@@ -63,18 +63,18 @@ func resultsCommand() *cobra.Command {
 	return cmd
 }
 
-// hostsCommand is `nessie hosts`: one nessus-host per ReportHost.
+// hostsCommand is `scanparse hosts`: one nessus-host per ReportHost.
 func hostsCommand() *cobra.Command {
 	var plain bool
 	cmd := &cobra.Command{
 		Use:         "hosts [<scan.nessus>...]",
 		Short:       "Emit one record per Host, with every HostProperties tag",
-		Example:     "nessie hosts [--plain] <scan.nessus>... | -",
+		Example:     "scanparse hosts [--plain] <scan.nessus>... | -",
 		Annotations: sourceAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runSources(cmd, args, "hosts", profileHosts, plain, func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag) {
 				if scanner == input.ScannerNmap {
-					d.Error(diag.Path(path), "nmap has no nessus-host records; use `nessie assets` for shared hosts")
+					d.Error(diag.Path(path), "nmap has no nessus-host records; use `scanparse assets` for shared hosts")
 					return
 				}
 				verbs.Hosts(w, path, src, d)
@@ -85,17 +85,17 @@ func hostsCommand() *cobra.Command {
 	return cmd
 }
 
-// scanCommand is `nessie scan`: one nessus-scan summary per file.
+// scanCommand is `scanparse scan`: one nessus-scan summary per file.
 func scanCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:         "scan [<scan.nessus>...]",
 		Short:       "Summarise each scan: names, server preferences, counts and scanner version",
-		Example:     "nessie scan <scan.nessus>... | -",
+		Example:     "scanparse scan <scan.nessus>... | -",
 		Annotations: sourceAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runSources(cmd, args, "scan", profileScan, false, func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag) {
 				if scanner == input.ScannerNmap {
-					d.Error(diag.Path(path), "nmap has no scan-summary record kind; read its hosts and services with `nessie assets`")
+					d.Error(diag.Path(path), "nmap has no scan-summary record kind; read its hosts and services with `scanparse assets`")
 					return
 				}
 				verbs.Scan(w, path, src, d)

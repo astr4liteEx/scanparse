@@ -8,13 +8,13 @@ import (
 	"github.com/astr4liteEx/chainkit/cli"
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/assets"
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/input"
-	"github.com/astr4liteEx/nessie/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/assets"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/input"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
 )
 
-// assetsCommand is `nessie assets`: one host, then its components and
+// assetsCommand is `scanparse assets`: one host, then its components and
 // services. It reads the scan itself because the plugin output, where most
 // versions are, is needed.
 func assetsCommand() *cobra.Command {
@@ -23,7 +23,7 @@ func assetsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "assets [<scan>...]",
 		Short:       "Emit host, component and service records for every Host",
-		Example:     "nessie assets [--packages] [--plain] <scan>... | -",
+		Example:     "scanparse assets [--packages] [--plain] <scan>... | -",
 		Annotations: assetAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag) {

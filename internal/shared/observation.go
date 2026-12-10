@@ -1,4 +1,4 @@
-// Package shared converts between nessie's lossless nessus-result records
+// Package shared converts between scanparse's lossless nessus-result records
 // and chainkit's scanner-neutral observation kind. Matching, diff and items
 // use the shared view; --raw keeps the lossless records byte for byte.
 package shared
@@ -14,8 +14,8 @@ import (
 
 	"github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
-	"github.com/astr4liteEx/nessie/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
 )
 
 // Nessus is the scanner name in observations made from .nessus scans.

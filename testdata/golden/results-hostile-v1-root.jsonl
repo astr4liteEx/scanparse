@@ -1,1 +1,1 @@
-{"kind":"problem","path":"testdata/scans/hostile/v1-root.nessus","rule":"input","level":"error","message":"this is the Nessus v1 format (NessusClientData), which nessie doesn't read: export the scan as .nessus (v2)","command":"nessie","line":2}
+{"kind":"problem","path":"testdata/scans/hostile/v1-root.nessus","rule":"input","level":"error","message":"this is the Nessus v1 format (NessusClientData), which scanparse doesn't read: export the scan as .nessus (v2)","command":"scanparse","line":2}

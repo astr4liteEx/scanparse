@@ -9,7 +9,7 @@ import (
 
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/diag"
 )
 
 const basicFixture = "../../testdata/scans/nmap-basic.xml"

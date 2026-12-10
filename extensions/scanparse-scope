@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
-# nessie-scope: one rpt scope record per Host, for rpt scope add. Part of
-# nessie (https://github.com/astr4liteEx/nessie); needs bash and jq 1.7 or later.
+# scanparse-scope: one report scope record per Host, for report scope add. Part of
+# scanparse (https://github.com/astr4liteEx/scanparse); needs bash and jq 1.7 or later.
 set -uo pipefail
 VERSION=0.0.0-dev # release.sh stamps the release's version
-NAME=nessie-scope
+NAME=scanparse-scope
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-LIB='include "nessie";' # release.sh inlines extensions/nessie.jq here
+LIB='include "scanparse";' # release.sh inlines extensions/scanparse.jq here
 
 describe() {
 	cat <<EOF
-{"summary":"Emit an rpt scope record per Host, for rpt scope add","usage":"nessie scope [scan.nessus...] (or hosts or results records on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source"]}
+{"summary":"Emit an report scope record per Host, for report scope add","usage":"scanparse scope [scan.nessus...] (or hosts or results records on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source"]}
 EOF
 }
 
 usage() {
 	cat <<'EOF'
-Emit an rpt scope record per Host, for rpt scope add
+Emit an report scope record per Host, for report scope add
 
-Usage: nessie scope [scan.nessus...]   (or nessus-host or nessus-result records on stdin)
+Usage: scanparse scope [scan.nessus...]   (or nessus-host or nessus-result records on stdin)
 
 Each Host once, as {"kind":"scope","host": fqdn, else ip, else name}, in the
-order first seen. Scans are read with nessie hosts, so a Host with no
+order first seen. Scans are read with scanparse hosts, so a Host with no
 Results is included; a results stream names only Hosts with Results.
 Problem records pass through unchanged; other kinds are dropped. Malformed
 lines are reported.
 
-  nessie scope scan.nessus | rpt scope add
+  scanparse scope scan.nessus | report scope add
 
 Flags:
   -h, --help    Show this help
@@ -50,7 +50,7 @@ while (($#)); do
 	--describe) describe; exit 0 ;;
 	-h | --help) usage; exit 0 ;;
 	--) shift; files+=("$@"); break ;;
-	-?*) fail 2 "unknown flag $1 (see nessie scope --help)" ;;
+	-?*) fail 2 "unknown flag $1 (see scanparse scope --help)" ;;
 	*) files+=("$1"); shift ;;
 	esac
 done
@@ -65,7 +65,7 @@ prog="$LIB"' foreach lines("'"$NAME"'"; .rec | select(.kind == "nessus-host" or 
    .emit // empty)'
 run() { jq -nrR -L "$DIR" "$prog"; }
 if ((${#files[@]})); then
-	"${NESSIE_BIN:-nessie}" hosts -- "${files[@]}" | run
+	"${SCANPARSE_BIN:-scanparse}" hosts -- "${files[@]}" | run
 else
 	[[ -t 0 ]] && fail 2 "no input: name a scan, or pipe records in"
 	run

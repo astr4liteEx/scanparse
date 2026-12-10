@@ -3,8 +3,8 @@ package verbs
 import (
 	"strings"
 
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
-	"github.com/astr4liteEx/nessie/internal/stream"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/stream"
 )
 
 // fqdn returns a host's fqdn, lowercased with trailing dots removed.

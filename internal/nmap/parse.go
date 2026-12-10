@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/diag"
 )
 
 const rootElement = "nmaprun"

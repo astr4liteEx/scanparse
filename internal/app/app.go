@@ -1,4 +1,4 @@
-// Package app is nessie's command line on chainkit: the tool description and
+// Package app is scanparse's command line on chainkit: the tool description and
 // the source, grouping and comparison commands.
 package app
 
@@ -15,7 +15,7 @@ import (
 // version is the release in Cargo.toml; release builds are tagged v<version>.
 const version = "0.1.0"
 
-// Run executes nessie with the arguments after the program name and returns
+// Run executes scanparse with the arguments after the program name and returns
 // its exit code.
 func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	t := newTool()
@@ -40,17 +40,17 @@ func hasJSON(args []string) bool {
 	return false
 }
 
-// newTool describes nessie to chainkit. Commands are built afresh for every
+// newTool describes scanparse to chainkit. Commands are built afresh for every
 // run, as cli.Tool expects.
 func newTool() *cli.Tool {
 	return &cli.Tool{
-		Name:    "nessie",
+		Name:    "scanparse",
 		Summary: "Read Nessus scans and emit what is in them as records",
-		Long: "nessie reads Nessus scans and emits what is in them as JSON Lines records.\n\n" +
+		Long: "scanparse reads Nessus scans and emits what is in them as JSON Lines records.\n\n" +
 			"Each source command reads XML only, from files or stdin; at most one input may be -.\n" +
-			"A compressed scan: zcat scan.nessus.gz | nessie results",
+			"A compressed scan: zcat scan.nessus.gz | scanparse results",
 		Version: version,
-		Format:  2, // NessusClientData_v2, rpt's format
+		Format:  2, // NessusClientData_v2, report's format
 		SchemaVersions: map[string]int{
 			"observation":    1,
 			"host":           1,

@@ -9,14 +9,14 @@ import (
 	"github.com/astr4liteEx/chainkit/cli"
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/input"
-	"github.com/astr4liteEx/nessie/internal/nessus"
-	"github.com/astr4liteEx/nessie/internal/stream"
-	"github.com/astr4liteEx/nessie/internal/verbs"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/input"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/stream"
+	"github.com/astr4liteEx/scanparse/internal/verbs"
 )
 
-// itemsCommand is `nessie items`: Results grouped by Nessus plugin.
+// itemsCommand is `scanparse items`: Results grouped by Nessus plugin.
 func itemsCommand() *cobra.Command {
 	var output bool
 	var raw bool
@@ -25,7 +25,7 @@ func itemsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "items [<scan.nessus|results.jsonl>...]",
 		Short:       "Group observations by scanner and check_id",
-		Example:     "nessie items [--raw] [--output] [--min-severity S] [<scan.nessus>... | -]",
+		Example:     "scanparse items [--raw] [--output] [--min-severity S] [<scan.nessus>... | -]",
 		Annotations: streamAnnotations(ckrecord.RoleSource + "," + ckrecord.RoleFilter),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts, err := streamOptions(cmd, "items", output, minSeverity)
@@ -55,7 +55,7 @@ func itemsCommand() *cobra.Command {
 	return cmd
 }
 
-// mergeCommand is `nessie merge`: the later scan wins the whole record.
+// mergeCommand is `scanparse merge`: the later scan wins the whole record.
 func mergeCommand() *cobra.Command {
 	var output bool
 	var raw bool
@@ -64,7 +64,7 @@ func mergeCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "merge [<scan.nessus|results.jsonl>...]",
 		Short:       "Merge scans or observation streams; the later input wins",
-		Example:     "nessie merge [--raw] [--output] [--plain] [--min-severity S] [<scan.nessus|results.jsonl>... | -]",
+		Example:     "scanparse merge [--raw] [--output] [--plain] [--min-severity S] [<scan.nessus|results.jsonl>... | -]",
 		Annotations: streamAnnotations(ckrecord.RoleSource + "," + ckrecord.RoleFilter),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts, err := streamOptions(cmd, "merge", output, minSeverity)
@@ -91,7 +91,7 @@ func mergeCommand() *cobra.Command {
 	return cmd
 }
 
-// diffCommand is `nessie diff <old> <new>`: each Result marked new, fixed,
+// diffCommand is `scanparse diff <old> <new>`: each Result marked new, fixed,
 // present or host-missing.
 func diffCommand() *cobra.Command {
 	var output bool
@@ -101,7 +101,7 @@ func diffCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "diff <old> <new>",
 		Short:       "Compare two scans: new, fixed, present and host-missing results",
-		Example:     "nessie diff [--raw] [--output] [--plain] [--min-severity S] <old> <new>",
+		Example:     "scanparse diff [--raw] [--output] [--plain] [--min-severity S] <old> <new>",
 		Annotations: streamAnnotations(ckrecord.RoleSource),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts, err := streamOptions(cmd, "diff", output, minSeverity)

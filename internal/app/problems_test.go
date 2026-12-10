@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
 )
 
 // records decodes JSON Lines, failing the test on a malformed line.
@@ -35,7 +35,7 @@ func assertProblem(t *testing.T, o *jsonobj.Object, path string, line uint64, wa
 	if kindOf(o) != "problem" {
 		t.Fatalf("kind = %q", kindOf(o))
 	}
-	if command, _ := jsonobj.AsString(mustGetApp(o, "command")); command != "nessie" {
+	if command, _ := jsonobj.AsString(mustGetApp(o, "command")); command != "scanparse" {
 		t.Errorf("command = %q", command)
 	}
 	if got, _ := jsonobj.AsString(mustGetApp(o, "path")); got != path {
@@ -123,7 +123,7 @@ func TestBadRecordLinesAreReportedAfterGoodGroupedOutput(t *testing.T) {
 		}
 		assertProblem(t, problems[0], "-", 2, true)
 		assertProblem(t, problems[1], "-", 3, true)
-		if !strings.Contains(got.stderr, "nessie: -:2:") || !strings.Contains(got.stderr, "nessie: -:3:") {
+		if !strings.Contains(got.stderr, "scanparse: -:2:") || !strings.Contains(got.stderr, "scanparse: -:3:") {
 			t.Errorf("%s stderr = %q", verb, got.stderr)
 		}
 	}

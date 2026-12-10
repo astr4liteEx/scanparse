@@ -97,7 +97,7 @@ func (d *Diag) Problems() []Problem { return d.problems }
 
 func (d *Diag) emit(loc Loc, level, msg string) {
 	var b strings.Builder
-	b.WriteString("nessie: ")
+	b.WriteString("scanparse: ")
 	if loc.Path != nil {
 		b.WriteString(*loc.Path)
 		if loc.Line != nil {

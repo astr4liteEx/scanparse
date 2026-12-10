@@ -1,6 +1,6 @@
-// nessie reads Nessus scans and emits JSON Lines records. The parser, verbs
+// scanparse reads Nessus scans and emits JSON Lines records. The parser, verbs
 // and extensions run on chainkit's command and record packages.
-module github.com/astr4liteEx/nessie
+module github.com/astr4liteEx/scanparse
 
 go 1.27.0
 

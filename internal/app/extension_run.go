@@ -18,7 +18,7 @@ import (
 
 // runExtension lets an extension print records as tables on a terminal, as
 // the built-ins do (T1.4, T1.7). Everything else, including anything that
-// asks for another output, replaces nessie as before.
+// asks for another output, replaces scanparse as before.
 func runExtension(ctx context.Context, ext extension.Extension, args, env []string,
 	stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	if !cli.IsTerminal(stdout) || unwrapped(args) {
@@ -43,7 +43,7 @@ func runExtension(ctx context.Context, ext extension.Extension, args, env []stri
 	out := term.NewOutput(stdout, stderr, style, term.Options{
 		Tables: true,
 		Kinds:  profileAll.kinds(false),
-		Tool:   "nessie",
+		Tool:   "scanparse",
 	})
 	sink := &extensionSink{table: out, raw: stdout}
 	if err := sink.copy(pipe); err != nil {
@@ -57,7 +57,7 @@ func runExtension(ctx context.Context, ext extension.Extension, args, env []stri
 	return code, nil
 }
 
-// passthroughExtension replaces nessie with the extension, as dispatch does
+// passthroughExtension replaces scanparse with the extension, as dispatch does
 // when there is no table to draw.
 func passthroughExtension(_ context.Context, ext extension.Extension, args, env []string,
 	_ io.Reader, _, _ io.Writer) (int, error) {

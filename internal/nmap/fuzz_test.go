@@ -5,7 +5,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/diag"
 )
 
 // FuzzParse checks that hostile XML cannot panic the reader. The parser is a

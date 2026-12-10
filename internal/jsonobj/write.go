@@ -1,6 +1,6 @@
 package jsonobj
 
-import "github.com/astr4liteEx/nessie/internal/jsonl"
+import "github.com/astr4liteEx/scanparse/internal/jsonl"
 
 // Append writes v as compact JSON, with serde_json's member order and string
 // escaping, and returns the extended buffer.

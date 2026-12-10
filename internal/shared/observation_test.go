@@ -5,8 +5,8 @@ import (
 
 	"github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
-	"github.com/astr4liteEx/nessie/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
 )
 
 func TestFromResultMapsSharedMembers(t *testing.T) {

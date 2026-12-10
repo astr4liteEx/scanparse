@@ -8,9 +8,9 @@ import (
 
 	"github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/cpe"
-	"github.com/astr4liteEx/nessie/internal/nessus"
-	"github.com/astr4liteEx/nessie/internal/vers"
+	"github.com/astr4liteEx/scanparse/internal/cpe"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/vers"
 )
 
 // install is one installation as one or more results report it.

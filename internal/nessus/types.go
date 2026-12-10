@@ -26,7 +26,7 @@ func (o Options) below(severity uint8) bool {
 	return o.MinSeverity != nil && severity < *o.MinSeverity
 }
 
-// Policy is the parts of the Policy nessie reads.
+// Policy is the parts of the Policy scanparse reads.
 type Policy struct {
 	Name              *string
 	ServerPreferences []Property

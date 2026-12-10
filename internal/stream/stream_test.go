@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
 )
 
 func items(t *testing.T, input string, max int) []string {

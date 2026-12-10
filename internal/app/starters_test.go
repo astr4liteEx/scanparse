@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
 )
 
 const pro10 = "testdata/scans/pro-10.nessus"
@@ -21,17 +21,17 @@ var (
 )
 
 // builtNessie builds the command once, for the tests that run starter
-// extensions, which call back into NESSIE_BIN.
+// extensions, which call back into SCANPARSE_BIN.
 func builtNessie(t *testing.T) string {
 	t.Helper()
 	builtOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "nessie-starters-")
+		dir, err := os.MkdirTemp("", "scanparse-starters-")
 		if err != nil {
 			builtErr = err
 			return
 		}
-		builtPath = filepath.Join(dir, "nessie")
-		cmd := exec.Command("go", "build", "-o", builtPath, "./cmd/nessie")
+		builtPath = filepath.Join(dir, "scanparse")
+		cmd := exec.Command("go", "build", "-o", builtPath, "./cmd/scanparse")
 		cmd.Env = append(os.Environ(), "GOMAXPROCS=1", "GOFLAGS=-p=1")
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
@@ -62,7 +62,7 @@ func haveJQ() bool {
 	}()
 }
 
-// runStarter runs the built nessie with extensions/ first on PATH, as a user
+// runStarter runs the built scanparse with extensions/ first on PATH, as a user
 // would after installing the tarball.
 func runStarter(t *testing.T, stdin []byte, args ...string) result {
 	t.Helper()
@@ -158,7 +158,7 @@ func TestStarterFiltersPassOtherKindsAndReportBadLines(t *testing.T) {
 		if !strings.HasPrefix(got.stdout, finding+"\n") {
 			t.Errorf("%v first line = %q", args, firstLine(got.stdout))
 		}
-		wantErr := "nessie-" + args[0] + ": -:2: not a JSON object\nnessie-" + args[0] + ": -:4: not a JSON object\n"
+		wantErr := "scanparse-" + args[0] + ": -:2: not a JSON object\nscanparse-" + args[0] + ": -:4: not a JSON object\n"
 		if got.stderr != wantErr {
 			t.Errorf("%v stderr = %q, want %q", args, got.stderr, wantErr)
 		}
@@ -263,7 +263,7 @@ func TestStarterMalformedLinesFollowGoodOutput(t *testing.T) {
 			if kind, _ := jsonobj.AsString(mustGetApp(o, "kind")); kind != "problem" {
 				t.Errorf("%v trailing record %d is %q", args, i, kind)
 			}
-			if command, _ := jsonobj.AsString(mustGetApp(o, "command")); command != "nessie-"+args[0] {
+			if command, _ := jsonobj.AsString(mustGetApp(o, "command")); command != "scanparse-"+args[0] {
 				t.Errorf("%v problem command = %q", args, command)
 			}
 			if lineNo, _ := jsonobj.AsUint(mustGetApp(o, "line")); lineNo != uint64(2+i) {
@@ -282,21 +282,21 @@ func TestStampedExtensionsWorkAlone(t *testing.T) {
 	}
 	bin := builtNessie(t)
 	dir := t.TempDir()
-	if err := copyFile(bin, filepath.Join(dir, "nessie")); err != nil {
+	if err := copyFile(bin, filepath.Join(dir, "scanparse")); err != nil {
 		t.Fatal(err)
 	}
 	eof := runStarter(t, nil, "services", pro10).stdout
 	for _, verb := range []string{"filter", "search", "services", "scope"} {
-		out, err := exec.Command("scripts/stamp-extension.sh", "extensions/nessie-"+verb, "9.8.7").Output()
+		out, err := exec.Command("scripts/stamp-extension.sh", "extensions/scanparse-"+verb, "9.8.7").Output()
 		if err != nil {
 			t.Fatalf("%s: %v", verb, err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "nessie-"+verb), out, 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "scanparse-"+verb), out, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	run := func(args ...string) result {
-		cmd := exec.Command(filepath.Join(dir, "nessie"), args...)
+		cmd := exec.Command(filepath.Join(dir, "scanparse"), args...)
 		cmd.Env = append(os.Environ(), "PATH="+dir+":/usr/bin:/bin", "NO_COLOR=1")
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -319,7 +319,7 @@ func TestStampedExtensionsWorkAlone(t *testing.T) {
 	}
 	problem := ` {"kind":"problem","level":"error","message":"caf\u00e9","n":1.0} `
 	for _, args := range [][]string{{"scope"}, {"services"}, {"filter"}, {"search", "test"}} {
-		cmd := exec.Command(filepath.Join(dir, "nessie"), args...)
+		cmd := exec.Command(filepath.Join(dir, "scanparse"), args...)
 		cmd.Env = append(os.Environ(), "PATH="+dir+":/usr/bin:/bin", "NO_COLOR=1")
 		cmd.Stdin = strings.NewReader(problem + "\n")
 		out, err := cmd.Output()
@@ -355,7 +355,7 @@ func TestStarterUsageErrorsExitTwo(t *testing.T) {
 		{"services", "--bogus"},
 	} {
 		got := runStarter(t, nil, args...)
-		if got.code != 2 || !strings.HasPrefix(got.stderr, "nessie-"+args[0]+": ") {
+		if got.code != 2 || !strings.HasPrefix(got.stderr, "scanparse-"+args[0]+": ") {
 			t.Errorf("%v = %d %q", args, got.code, got.stderr)
 		}
 	}
@@ -363,7 +363,7 @@ func TestStarterUsageErrorsExitTwo(t *testing.T) {
 
 func TestStarterExtensionsDescribeThemselvesWithoutJQ(t *testing.T) {
 	for _, verb := range []string{"filter", "search", "services", "scope"} {
-		cmd := exec.Command(filepath.Join("extensions", "nessie-"+verb), "--describe")
+		cmd := exec.Command(filepath.Join("extensions", "scanparse-"+verb), "--describe")
 		cmd.Env = append(os.Environ(), "PATH=/usr/bin/nonexistent:/bin")
 		out, err := cmd.Output()
 		if err != nil {

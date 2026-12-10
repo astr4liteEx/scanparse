@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/diag"
 )
 
 // countVisitor reads everything and keeps only counts, so fuzzing measures the

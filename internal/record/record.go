@@ -1,12 +1,12 @@
-// Package record builds nessie's records, in the member order the Rust
+// Package record builds scanparse's records, in the member order the Rust
 // version (and the schemas in schema/) use.
 package record
 
 import (
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/jsonl"
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
-	"github.com/astr4liteEx/nessie/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/jsonl"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
 )
 
 // Scan is the scan member: which file a record came from.
@@ -244,7 +244,7 @@ func AppendProblem(dst []byte, p diag.Problem) []byte {
 	dst = append(dst, `,"message":`...)
 
 	dst = jsonl.AppendString(dst, p.Message)
-	dst = append(dst, `,"command":"nessie"`...)
+	dst = append(dst, `,"command":"scanparse"`...)
 	if p.Line != nil {
 		dst = append(dst, `,"line":`...)
 		dst = jsonl.AppendUint(dst, *p.Line)

@@ -15,13 +15,13 @@ import (
 
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/input"
-	"github.com/astr4liteEx/nessie/internal/jsonobj"
-	"github.com/astr4liteEx/nessie/internal/nessus"
-	"github.com/astr4liteEx/nessie/internal/nmap"
-	"github.com/astr4liteEx/nessie/internal/record"
-	"github.com/astr4liteEx/nessie/internal/shared"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/input"
+	"github.com/astr4liteEx/scanparse/internal/jsonobj"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/nmap"
+	"github.com/astr4liteEx/scanparse/internal/record"
+	"github.com/astr4liteEx/scanparse/internal/shared"
 )
 
 // The two kinds the stream verbs understand. Every other kind passes
@@ -172,7 +172,7 @@ func Check(obj *jsonobj.Object) (*Result, error) {
 		return nil, errors.New("nessus-result has no schema_version")
 	}
 	if n != 1 {
-		return nil, fmt.Errorf("nessus-result schema_version %d is newer than this nessie knows (1)", n)
+		return nil, fmt.Errorf("nessus-result schema_version %d is newer than this scanparse knows (1)", n)
 	}
 	int := func(k string, max uint64) bool {
 		v, ok := obj.Get(k)

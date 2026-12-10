@@ -1,4 +1,4 @@
-// Root element detection for XML inputs. nessie reads more than one scanner,
+// Root element detection for XML inputs. scanparse reads more than one scanner,
 // and the format is detected from the content (protocol P?/C4), not the file
 // name. The root name is enough to choose the parser; the parsers still own
 // their prolog rules.

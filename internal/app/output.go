@@ -13,8 +13,8 @@ import (
 	ckrecord "github.com/astr4liteEx/chainkit/record"
 	"github.com/astr4liteEx/chainkit/term"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/record"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/record"
 )
 
 // outputMode is what a command's stdout becomes: JSON Lines, terminal
@@ -65,7 +65,7 @@ func newOutput(cmd *cobra.Command, plain bool, profile tableProfile) (*output, e
 		o.table = term.NewOutput(dst, nil, style, term.Options{
 			Tables: true,
 			Kinds:  profile.kinds(false),
-			Tool:   "nessie",
+			Tool:   "scanparse",
 		})
 		o.sink.table = o.table
 	}
@@ -219,10 +219,10 @@ func (s *lineSink) problem(line []byte) error {
 	if err := json.Unmarshal(line, &p); err != nil {
 		return nil
 	}
-	if p.Command == "nessie" {
+	if p.Command == "scanparse" {
 		return nil
 	}
-	_, err := io.WriteString(s.stderr, term.PlainProblem("nessie", p))
+	_, err := io.WriteString(s.stderr, term.PlainProblem("scanparse", p))
 	return err
 }
 

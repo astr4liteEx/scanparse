@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/diag"
 )
 
 const rootElement = "NessusClientData_v2"
@@ -67,7 +67,7 @@ func (p *parser) document() error {
 		switch ev.kind {
 		case eventStart:
 			if ev.name == "NessusClientData" {
-				return stop("this is the Nessus v1 format (NessusClientData), which nessie doesn't read: export the scan as .nessus (v2)")
+				return stop("this is the Nessus v1 format (NessusClientData), which scanparse doesn't read: export the scan as .nessus (v2)")
 			}
 			if ev.name != rootElement {
 				return stop(fmt.Sprintf("not a Nessus scan: the root element is <%s>, not <%s>", ev.name, rootElement))

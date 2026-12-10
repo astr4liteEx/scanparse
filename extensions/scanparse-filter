@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# nessie-filter: keep the observations (or nessus-result records) that
-# match. Part of nessie (https://github.com/astr4liteEx/nessie); needs bash
+# scanparse-filter: keep the observations (or nessus-result records) that
+# match. Part of scanparse (https://github.com/astr4liteEx/scanparse); needs bash
 # and jq 1.7 or later.
 set -uo pipefail
 VERSION=0.0.0-dev # release.sh stamps the release's version
-NAME=nessie-filter
+NAME=scanparse-filter
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-LIB='include "nessie";' # release.sh inlines extensions/nessie.jq here
+LIB='include "scanparse";' # release.sh inlines extensions/scanparse.jq here
 
 describe() {
 	cat <<EOF
-{"summary":"Keep the observations that match: by check, family, host, port, CVE, severity or a jq test","usage":"nessie filter [flags] [scan.nessus...] (or an observations stream on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source","filter"]}
+{"summary":"Keep the observations that match: by check, family, host, port, CVE, severity or a jq test","usage":"scanparse filter [flags] [scan.nessus...] (or an observations stream on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source","filter"]}
 EOF
 }
 
@@ -19,7 +19,7 @@ usage() {
 Keep the observations that match: by check, family, host, port, CVE,
 severity or a jq test
 
-Usage: nessie filter [flags] [scan.nessus...]   (or an observations or
+Usage: scanparse filter [flags] [scan.nessus...]   (or an observations or
        nessus-result stream on stdin)
 
 Flags (each takes a comma list matched with OR; flags combine with AND):
@@ -90,7 +90,7 @@ while (($#)); do
 		val=$2
 		shift 2
 		;;
-	-?*) fail 2 "unknown flag $arg (see nessie filter --help)" ;;
+	-?*) fail 2 "unknown flag $arg (see scanparse filter --help)" ;;
 	*) files+=("$arg"); shift; continue ;;
 	esac
 	case $arg in
@@ -121,7 +121,7 @@ else .raw end)'
 jq -n -L "$DIR" "$LIB def __check: ($where); empty" >/dev/null 2>&1 || fail 2 "--where: not a jq expression: $where"
 
 if ((${#files[@]})); then
-	"${NESSIE_BIN:-nessie}" results "${results_flags[@]}" -- "${files[@]}" | jq -nrR -L "$DIR" --argjson c "$config" "$prog"
+	"${SCANPARSE_BIN:-scanparse}" results "${results_flags[@]}" -- "${files[@]}" | jq -nrR -L "$DIR" --argjson c "$config" "$prog"
 else
 	[[ -t 0 ]] && fail 2 "no input: name a scan, or pipe records in"
 	jq -nrR -L "$DIR" --argjson c "$config" "$prog"

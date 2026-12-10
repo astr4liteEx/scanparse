@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/astr4liteEx/nessie/internal/diag"
-	"github.com/astr4liteEx/nessie/internal/nessus"
-	"github.com/astr4liteEx/nessie/internal/record"
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/record"
 )
 
 const (
@@ -171,9 +171,9 @@ func diffTail(got, want string) string {
 }
 
 func TestRustParity(t *testing.T) {
-	rust := os.Getenv("NESSIE_RUST")
+	rust := os.Getenv("SCANPARSE_RUST")
 	if rust == "" {
-		t.Skip("set NESSIE_RUST to the Rust reference binary to compare outputs")
+		t.Skip("set SCANPARSE_RUST to the Rust reference binary to compare outputs")
 	}
 	root := repoRoot(t)
 

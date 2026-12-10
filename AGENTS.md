@@ -10,7 +10,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 
 ### Conventions
 
-nessie follows the chainable-tools convention: `../../conventions/chainable-tools.md`. Its record IO mirrors rpt's plugin protocol (`../rpt/docs/plugin-protocol.md`).
+scanparse follows the chainable-tools convention: `../../conventions/chainable-tools.md`. Its record IO mirrors report's plugin protocol (`../report/docs/plugin-protocol.md`).
 
 ### Real scans
 

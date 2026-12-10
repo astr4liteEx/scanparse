@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Speed and memory check on a large synthetic scan: scripts/check.sh --perf.
 
-Builds nessie, generates a ~400 MB scan with gen-scan.py (1850 Hosts) (Policy
+Builds scanparse, generates a ~400 MB scan with gen-scan.py (1850 Hosts) (Policy
 at 60%, and an inventory Nessus plugin big enough that its Item splits),
 then checks:
   - results streams at flat memory (peak under 64 MB);
@@ -23,7 +23,7 @@ FLAT_MB = 64
 
 
 def run(args, out):
-    """Runs nessie; returns (exit code, seconds, peak RSS in MB)."""
+    """Runs scanparse; returns (exit code, seconds, peak RSS in MB)."""
     start = time.monotonic()
     p = subprocess.Popen([NESSIE] + args, stdout=out, stderr=subprocess.PIPE)
     _, status, usage = os.wait4(p.pid, 0)
@@ -31,17 +31,17 @@ def run(args, out):
     err = p.stderr.read().decode(errors="replace")
     code = os.waitstatus_to_exitcode(status)
     if code != 0:
-        sys.exit(f"perf: nessie {' '.join(args)} exited {code}:\n{err}")
+        sys.exit(f"perf: scanparse {' '.join(args)} exited {code}:\n{err}")
     return secs, usage.ru_maxrss / 1024
 
 
 def main():
     global NESSIE
     failed = False
-    with tempfile.TemporaryDirectory(prefix="nessie-perf-") as tmp:
-        NESSIE = os.path.join(tmp, "nessie")
+    with tempfile.TemporaryDirectory(prefix="scanparse-perf-") as tmp:
+        NESSIE = os.path.join(tmp, "scanparse")
         env = dict(os.environ, GOMAXPROCS="1", GOFLAGS="-p=1")
-        subprocess.run(["go", "build", "-o", NESSIE, "./cmd/nessie"], cwd=ROOT, check=True, env=env)
+        subprocess.run(["go", "build", "-o", NESSIE, "./cmd/scanparse"], cwd=ROOT, check=True, env=env)
         scan = os.path.join(tmp, "big.nessus")
         with open(scan, "w") as f:
             subprocess.run(

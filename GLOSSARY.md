@@ -1,12 +1,12 @@
-# nessie
+# scanparse
 
-nessie reads Nessus and nmap scans and emits what is in them as records, for other tools to chain on. It knows nothing about the tools downstream.
+scanparse reads Nessus and nmap scans and emits what is in them as records, for other tools to chain on. It knows nothing about the tools downstream.
 
 ## Scans
 
 **Scan**:
 One scanner's output: a Nessus `.nessus` file, or an nmap XML export. The scanner is detected from the XML root.
-_Avoid_: report (that is rpt's), export
+_Avoid_: report (that is report's), export
 
 **Nmap scan**:
 An nmap XML export, whose root is `nmaprun`. It is not a Nessus scan, and has no lossless `nessus-*` kinds.
@@ -17,7 +17,7 @@ One nmap Scripting Engine check, a `<script>` in the XML. It becomes one shared 
 _Avoid_: plugin (that is Nessus's), check (alone)
 
 **Nessus plugin**:
-One of Nessus's checks, identified by its Nessus plugin ID. Always written in full: the bare word "plugin" means an rpt plugin.
+One of Nessus's checks, identified by its Nessus plugin ID. Always written in full: the bare word "plugin" means an report plugin.
 _Avoid_: plugin (alone), check, test
 
 **Nessus plugin ID**:
@@ -26,7 +26,7 @@ _Avoid_: plugin name (as a key), check ID
 
 **Result**:
 One Nessus plugin's output for one host and port, a `ReportItem` in the scan. An nmap NSE script is the analogous input, but is called a script, not a Result.
-_Avoid_: finding (that is rpt's), vuln, issue, report item
+_Avoid_: finding (that is report's), vuln, issue, report item
 
 **Item**:
 All of one Nessus plugin's results in a scan, grouped, with the hosts and endpoints it fired on.
@@ -38,18 +38,18 @@ _Avoid_: status, delta
 
 **Host**:
 One scanned machine, a `ReportHost` in a Nessus scan or a `<host>` in an nmap scan, known by its FQDN, IP or the name the scanner gave it. Both become the shared `host` kind.
-_Avoid_: asset, target (that is rpt's), scope row
+_Avoid_: asset, target (that is report's), scope row
 
 **Service**:
 One Host, port and protocol where the scan reported something, whatever scanner or plug-in found it.
 _Avoid_: port, endpoint (alone), listener
 
-## nessie
+## scanparse
 
 **Record kind**:
-The name of a record's schema, carried in its `kind` member. nessie's kinds are prefixed with the data they describe (`nessus-`), never with the tool's name.
-_Avoid_: record type, nessie-* (that names executables)
+The name of a record's schema, carried in its `kind` member. scanparse's kinds are prefixed with the data they describe (`nessus-`), never with the tool's name.
+_Avoid_: record type, scanparse-* (that names executables)
 
 **Extension**:
-An executable named `nessie-<name>` that nessie runs for `nessie <name>` when it has no built-in verb of that name.
-_Avoid_: plugin (that is rpt's), script, addon
+An executable named `scanparse-<name>` that scanparse runs for `scanparse <name>` when it has no built-in verb of that name.
+_Avoid_: plugin (that is report's), script, addon
