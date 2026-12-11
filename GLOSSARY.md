@@ -13,8 +13,12 @@ An nmap XML export, whose root is `nmaprun`. It is not a Nessus scan, and has no
 _Avoid_: .nmap file (the extension varies), port scan
 
 **NSE script**:
-One nmap Scripting Engine check, a `<script>` in the XML. It becomes one shared observation, keyed by the script id.
-_Avoid_: plugin (that is Nessus's), check (alone)
+One nmap Scripting Engine check, a `<script>` in the XML. It becomes one shared observation, keyed by the script id. Nmap observations are inventory-only for now: the script id is not a downstream catalog key and no plugin ID is made from it.
+_Avoid_: plugin (that is Nessus's), check (alone), plugin ID
+
+**Scanner contract**:
+The one internal descriptor for each scanner: XML roots, source/stream support, lossless kinds, shared emits, package support and whether its observations carry a downstream matching key. Routing and `--describe` metadata come from it.
+_Avoid_: scanner registry, plugin registry
 
 **Nessus plugin**:
 One of Nessus's checks, identified by its Nessus plugin ID. Always written in full: the bare word "plugin" means a report plugin.

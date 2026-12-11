@@ -7,6 +7,8 @@ import (
 	"errors"
 	"io"
 	"os"
+
+	"github.com/astr4liteEx/scanparse/internal/scanner"
 )
 
 // ErrNoInput and ErrStdinTwice are the two usage errors every multi-input
@@ -62,7 +64,7 @@ type Format struct {
 	Kind    Kind
 	First   byte
 	Root    string
-	Scanner Scanner
+	Scanner scanner.Scanner
 }
 
 // Sniff looks at the first non-whitespace byte, consuming a UTF-8 BOM and
@@ -106,7 +108,11 @@ func Sniff(r *bufio.Reader) (Format, error) {
 			if err != nil {
 				return Format{}, err
 			}
-			return Format{Kind: XML, Root: root, Scanner: scannerOf(root)}, nil
+			desc, ok := scanner.ByRoot(root)
+			if !ok {
+				return Format{Kind: XML, Root: root}, nil
+			}
+			return Format{Kind: XML, Root: root, Scanner: desc.Name}, nil
 		case '{':
 			return Format{Kind: JSONL}, nil
 		default:

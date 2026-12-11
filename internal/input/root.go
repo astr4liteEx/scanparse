@@ -12,15 +12,6 @@ import (
 	"io"
 )
 
-// Scanner is the scanner whose XML a Format holds.
-type Scanner string
-
-const (
-	ScannerNone   Scanner = ""
-	ScannerNessus Scanner = "nessus"
-	ScannerNmap   Scanner = "nmap"
-)
-
 // maxProlog is how far the root-element search looks. nmap's fixed doctype
 // and declaration are far shorter; a larger prolog falls back to the Nessus
 // error path rather than buffering an unbounded prefix.
@@ -144,15 +135,4 @@ func directiveEnd(b []byte) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-func scannerOf(root string) Scanner {
-	switch root {
-	case "nmaprun":
-		return ScannerNmap
-	case "NessusClientData", "NessusClientData_v2":
-		return ScannerNessus
-	default:
-		return ScannerNone
-	}
 }

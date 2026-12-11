@@ -3,9 +3,11 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -32,6 +34,7 @@ func TestMain(m *testing.M) {
 type result struct {
 	code           int
 	stdout, stderr string
+	warning        string // the trusted-extension warning, when one was printed
 }
 
 // runInvoke runs the command line in-process with stdin.
@@ -230,5 +233,64 @@ func TestChainkitEntries(t *testing.T) {
 		if got.code != 0 || !strings.Contains(got.stdout, `"name":"`+verb+`"`) || !strings.Contains(got.stdout, `"output":"records"`) {
 			t.Errorf("%s --describe = %+v", verb, got)
 		}
+	}
+}
+
+// TestDescribeAdvertisesTheScannerContract checks that every verb's metadata
+// comes from the one scanner descriptor: real inputs, lossless kinds and
+// shared emits.
+func TestDescribeAdvertisesTheScannerContract(t *testing.T) {
+	cases := map[string]struct {
+		input string
+		emits []string
+		reads []string
+	}{
+		"results": {"xml/scan", []string{"observation", "nessus-result"}, nil},
+		"assets":  {"xml/scan", []string{"host", "component", "service"}, nil},
+		"hosts":   {"xml/nessus", []string{"nessus-host"}, nil},
+		"scan":    {"xml/nessus", []string{"nessus-scan"}, nil},
+		"items":   {"xml/scan", []string{"observation", "nessus-result"}, []string{"nessus-result", "observation"}},
+		"merge":   {"xml/scan", []string{"observation", "nessus-result"}, []string{"nessus-result", "observation"}},
+		"diff":    {"xml/scan", []string{"observation", "nessus-result"}, []string{"nessus-result", "observation"}},
+	}
+	for verb, want := range cases {
+		got := runInvoke(t, nil, verb, "--describe")
+		if got.code != 0 {
+			t.Errorf("%s --describe: exit %d %q", verb, got.code, got.stderr)
+			continue
+		}
+		var d struct {
+			Input string   `json:"input"`
+			Emits []string `json:"emits"`
+			Reads []string `json:"reads"`
+		}
+		if err := json.Unmarshal([]byte(got.stdout), &d); err != nil {
+			t.Errorf("%s --describe: %v: %s", verb, err, got.stdout)
+			continue
+		}
+		if d.Input != want.input {
+			t.Errorf("%s input = %q, want %q", verb, d.Input, want.input)
+		}
+		if !slices.Equal(d.Emits, want.emits) {
+			t.Errorf("%s emits = %v, want %v", verb, d.Emits, want.emits)
+		}
+		if !slices.Equal(d.Reads, want.reads) {
+			t.Errorf("%s reads = %v, want %v", verb, d.Reads, want.reads)
+		}
+	}
+}
+
+// TestUnknownXMLRootIsOneClearError checks that an unknown root no longer
+// falls through to the Nessus parser.
+func TestUnknownXMLRootIsOneClearError(t *testing.T) {
+	got := runInvoke(t, []byte(`<report><host/></report>`), "results")
+	if got.code != 1 {
+		t.Fatalf("exit = %d, want 1; stderr=%q", got.code, got.stderr)
+	}
+	if !strings.Contains(got.stderr, `unknown XML root "report"`) {
+		t.Errorf("stderr = %q", got.stderr)
+	}
+	if strings.Contains(got.stdout, `"kind":"nessus-result"`) || strings.Contains(got.stdout, `"kind":"observation"`) {
+		t.Errorf("unknown root produced records: %s", got.stdout)
 	}
 }

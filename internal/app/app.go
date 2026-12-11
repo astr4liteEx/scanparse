@@ -10,6 +10,8 @@ import (
 
 	"github.com/astr4liteEx/chainkit/cli"
 	"github.com/astr4liteEx/chainkit/record"
+
+	"github.com/astr4liteEx/scanparse/internal/scanner"
 )
 
 // version is the release version; release builds are tagged v<version>.
@@ -75,22 +77,31 @@ func newTool() *cli.Tool {
 	}
 }
 
-// sourceAnnotations are the pipeline metadata a Nessus-only source command
-// advertises.
-func sourceAnnotations() map[string]string {
+// resultsAnnotations are the pipeline metadata `results` advertises: it
+// reads every scanner's XML and emits observations, or Nessus's lossless
+// result with --raw.
+func resultsAnnotations() map[string]string {
 	return map[string]string{
-		cli.InputAnnotation:  "xml/nessus",
+		cli.InputAnnotation:  scanner.Inputs(scanner.Streamable()),
 		cli.OutputAnnotation: "records",
 		cli.RolesAnnotation:  record.RoleSource,
+		cli.EmitsAnnotation:  "observation,nessus-result",
 	}
 }
 
-// scanSourceAnnotations are the metadata for a command that detects the
-// scanner from the XML root: xml/scan is the scanner-neutral format name.
-func scanSourceAnnotations() map[string]string {
+// losslessAnnotations are the metadata for a source command that reads and
+// emits one scanner's lossless kind.
+func losslessAnnotations(kind string) map[string]string {
+	var owners []scanner.Descriptor
+	for _, d := range scanner.All() {
+		if d.HasLossless(kind) {
+			owners = append(owners, d)
+		}
+	}
 	return map[string]string{
-		cli.InputAnnotation:  "xml/scan",
+		cli.InputAnnotation:  scanner.Inputs(owners),
 		cli.OutputAnnotation: "records",
 		cli.RolesAnnotation:  record.RoleSource,
+		cli.EmitsAnnotation:  kind,
 	}
 }

@@ -85,7 +85,26 @@ func runStarter(t *testing.T, stdin []byte, args ...string) result {
 		}
 		code = exit.ExitCode()
 	}
-	return result{code: code, stdout: stdout.String(), stderr: stderr.String()}
+	warning, rest := splitTrustWarning(stderr.String())
+	return result{code: code, stdout: stdout.String(), stderr: rest, warning: warning}
+}
+
+// splitTrustWarning removes the one trusted-extension warning chainkit prints
+// before an extension runs, so goldens keep testing the extension's own stderr.
+func splitTrustWarning(stderr string) (warning, rest string) {
+	const marker = "No sandbox is claimed"
+	i := strings.Index(stderr, marker)
+	if i < 0 {
+		return "", stderr
+	}
+	start := strings.LastIndex(stderr[:i], "\n") + 1
+	end := strings.Index(stderr[i:], "\n")
+	if end < 0 {
+		end = len(stderr)
+	} else {
+		end += i + 1
+	}
+	return stderr[start:end], stderr[:start] + stderr[end:]
 }
 
 func TestStarterExtensionGoldens(t *testing.T) {

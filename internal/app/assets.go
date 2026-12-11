@@ -2,6 +2,8 @@ package app
 
 import (
 	"io"
+	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -10,8 +12,8 @@ import (
 
 	"github.com/astr4liteEx/scanparse/internal/assets"
 	"github.com/astr4liteEx/scanparse/internal/diag"
-	"github.com/astr4liteEx/scanparse/internal/input"
 	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/scanner"
 )
 
 // assetsCommand is `scanparse assets`: one host, then its components and
@@ -26,12 +28,20 @@ func assetsCommand() *cobra.Command {
 		Example:     "scanparse assets [--packages] [--plain] <scan>... | -",
 		Annotations: assetAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag) {
-				if scanner == input.ScannerNmap {
+			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag) {
+				if !desc.Assets {
+					d.Error(diag.Path(path), "assets does not read "+string(desc.Name)+" scans")
+					return
+				}
+				if desc.Name == scanner.Nmap {
 					if packages {
 						d.Warning(diag.Path(path), "nmap has no package lists; --packages has no effect")
 					}
 					writeNmapAssets(w, path, src, d)
+					return
+				}
+				if !desc.HasLossless("nessus-result") {
+					d.Error(diag.Path(path), string(desc.Name)+" has no asset mapper")
 					return
 				}
 				writeAssets(w, path, src, packages, d)
@@ -44,11 +54,19 @@ func assetsCommand() *cobra.Command {
 }
 
 func assetAnnotations() map[string]string {
+	var emits []string
+	for _, desc := range scanner.AssetScanners() {
+		for _, kind := range desc.SharedKinds {
+			if !slices.Contains(emits, kind) {
+				emits = append(emits, kind)
+			}
+		}
+	}
 	return map[string]string{
-		cli.InputAnnotation:  "xml/scan",
+		cli.InputAnnotation:  scanner.Inputs(scanner.AssetScanners()),
 		cli.OutputAnnotation: "records",
 		cli.RolesAnnotation:  ckrecord.RoleSource,
-		cli.EmitsAnnotation:  "host,component,service",
+		cli.EmitsAnnotation:  strings.Join(emits, ","),
 	}
 }
 

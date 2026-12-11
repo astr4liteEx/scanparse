@@ -14,12 +14,13 @@ import (
 	"github.com/astr4liteEx/scanparse/internal/diag"
 	"github.com/astr4liteEx/scanparse/internal/input"
 	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/scanner"
 	"github.com/astr4liteEx/scanparse/internal/verbs"
 )
 
-// source writes the records of one scan. scanner is the parsed XML root's
-// scanner (nessus or nmap); an unknown XML root keeps the Nessus error path.
-type source func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag)
+// source writes the records of one scan. desc is the parsed XML root's
+// scanner descriptor; an unknown root is an error before a source runs.
+type source func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag)
 
 // resultsCommand is `scanparse results`: one observation per Nessus Result or
 // nmap NSE script, or one lossless nessus-result per ReportItem with --raw.
@@ -32,7 +33,7 @@ func resultsCommand() *cobra.Command {
 		Use:         "results [<scan>...]",
 		Short:       "Emit one observation per Result or NSE script, or a lossless nessus-result with --raw",
 		Example:     "scanparse results [--raw] [--output] [--plain] [--min-severity S] <scan>... | -",
-		Annotations: scanSourceAnnotations(),
+		Annotations: resultsAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts := nessus.Options{Output: output}
 			if minSeverity != "" {
@@ -42,13 +43,21 @@ func resultsCommand() *cobra.Command {
 				}
 				opts.MinSeverity = &sev
 			}
-			return runSources(cmd, args, "results", profileResults, plain, func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag) {
-				if scanner == input.ScannerNmap {
+			return runSources(cmd, args, "results", profileResults, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag) {
+				if !desc.Stream {
+					d.Error(diag.Path(path), "results does not read "+string(desc.Name)+" scans")
+					return
+				}
+				if desc.Name == scanner.Nmap {
 					if raw {
 						d.Error(diag.Path(path), "nmap scans have no lossless record kind; --raw is for Nessus scans")
 						return
 					}
 					writeNmapResults(w, path, src, output, opts.MinSeverity, d)
+					return
+				}
+				if !desc.HasLossless("nessus-result") {
+					d.Error(diag.Path(path), string(desc.Name)+" has no result records")
 					return
 				}
 				verbs.Results(w, path, src, opts, d, raw)
@@ -70,11 +79,11 @@ func hostsCommand() *cobra.Command {
 		Use:         "hosts [<scan.nessus>...]",
 		Short:       "Emit one record per Host, with every HostProperties tag",
 		Example:     "scanparse hosts [--plain] <scan.nessus>... | -",
-		Annotations: sourceAnnotations(),
+		Annotations: losslessAnnotations("nessus-host"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "hosts", profileHosts, plain, func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag) {
-				if scanner == input.ScannerNmap {
-					d.Error(diag.Path(path), "nmap has no nessus-host records; use `scanparse assets` for shared hosts")
+			return runSources(cmd, args, "hosts", profileHosts, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag) {
+				if !desc.HasLossless("nessus-host") {
+					d.Error(diag.Path(path), string(desc.Name)+" has no nessus-host records; use `scanparse assets` for shared hosts")
 					return
 				}
 				verbs.Hosts(w, path, src, d)
@@ -91,11 +100,11 @@ func scanCommand() *cobra.Command {
 		Use:         "scan [<scan.nessus>...]",
 		Short:       "Summarise each scan: names, server preferences, counts and scanner version",
 		Example:     "scanparse scan <scan.nessus>... | -",
-		Annotations: sourceAnnotations(),
+		Annotations: losslessAnnotations("nessus-scan"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "scan", profileScan, false, func(w io.Writer, path string, src io.Reader, scanner input.Scanner, d *diag.Diag) {
-				if scanner == input.ScannerNmap {
-					d.Error(diag.Path(path), "nmap has no scan-summary record kind; read its hosts and services with `scanparse assets`")
+			return runSources(cmd, args, "scan", profileScan, false, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag) {
+				if !desc.HasLossless("nessus-scan") {
+					d.Error(diag.Path(path), string(desc.Name)+" has no scan-summary record kind; read its hosts and services with `scanparse assets`")
 					return
 				}
 				verbs.Scan(w, path, src, d)
@@ -144,7 +153,12 @@ func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each 
 	}
 	switch format.Kind {
 	case input.XML:
-		each(w, name, br, format.Scanner, d)
+		desc, ok := scanner.Lookup(format.Scanner)
+		if !ok {
+			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: scanparse reads Nessus and nmap scans", format.Root))
+			return true
+		}
+		each(w, name, br, desc, d)
 		if tw, ok := w.(*trackedWriter); ok {
 			return !tw.failed()
 		}
