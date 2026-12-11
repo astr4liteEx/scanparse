@@ -34,18 +34,10 @@ scanparse runs on Linux (amd64 and arm64). The binary is static and needs nothin
 > [!NOTE]
 > The starter extensions need bash and [jq](https://jqlang.org) 1.7 or newer. Without jq, the built-in commands still work.
 
-### With gah
+### From a local archive
 
-[gah](https://github.com/get-gah/gah) downloads the release archive, checks its digest and installs `scanparse` and the starter extensions to `~/.local/bin` (add `--tag=<version>` for a specific release):
-
-```sh
-gah install astr4liteEx/scanparse --unattended
-ln -s scanparse ~/.local/bin/report-nessus    # optional: run it as `report nessus`
-```
-
-### From a release
-
-Download the archive for your machine and `SHA256SUMS` from the [releases](https://github.com/astr4liteEx/scanparse/releases), then check, unpack and install:
+Build the archive with `scripts/release.sh --snapshot` (or copy one for your
+machine) and `SHA256SUMS`, then check, unpack and install:
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS
@@ -55,13 +47,21 @@ sh scanparse_0.1.0_linux_amd64/install.sh    # into ~/.local/bin; --prefix DIR, 
 
 `install.sh` only copies `bin/*`, so `cp scanparse_0.1.0_linux_amd64/bin/* ~/.local/bin/` does the same. `schema/` holds the record schemas, for reference.
 
-### With go install
+### From a checkout
 
-Requires Go 1.27 or newer. This builds `scanparse` only; the extensions are in [`extensions/`](extensions) and need `scanparse.jq` beside them.
+This project is checkout-only for now: there is no published module or
+`go install` path. Build the binary from a clone with Go 1.27 or newer; the
+starter extensions are in [`extensions/`](extensions) and need `scanparse.jq`
+beside them:
 
 ```sh
-go install github.com/astr4liteEx/scanparse/cmd/scanparse@v0.1.0
+go build -o ./bin/scanparse ./cmd/scanparse
 ```
+
+For a local release archive without tagging or publishing, run
+`scripts/release.sh --snapshot`. It builds the same Linux archives as a tagged
+release, with reproducible bytes, `SHA256SUMS` and an `install.sh` that installs
+into a temporary prefix.
 
 ## Quick start
 
@@ -230,13 +230,13 @@ scanparse diff last.nessus this.nessus | jq -c 'select(.diff.state != "present" 
 ## Development
 
 ```sh
-scripts/check.sh           # the gate, as CI runs it: gofmt, go vet and go test
+scripts/check.sh           # the gate: gofmt, go vet, go test, conformance and local archives
 scripts/check.sh --perf    # then speed and memory on a ~400 MB synthetic scan
 go build ./cmd/scanparse
 SCANPARSE_RUST=path/to/scanparse go test ./...  # also compare with the removed Rust reference live
 ```
 
-Test scans in `testdata/scans` are hand-written, with documentation addresses and `example.test` names; `scripts/gen-scan.py` makes large synthetic ones. `scripts/release.sh` builds the release archives on a `v` tag, and pushing the tag publishes them.
+Test scans in `testdata/scans` are hand-written, with documentation addresses and `example.test` names; `scripts/gen-scan.py` makes large synthetic ones. `scripts/release.sh --snapshot` builds local archives; without `--snapshot` it builds the archives for a clean `v*` tag, but never tags or publishes.
 
 The demo GIFs are recorded with [VHS](https://github.com/charmbracelet/vhs) against invented scans:
 

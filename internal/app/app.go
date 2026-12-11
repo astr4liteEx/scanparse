@@ -14,8 +14,9 @@ import (
 	"github.com/astr4liteEx/scanparse/internal/scanner"
 )
 
-// version is the release version; release builds are tagged v<version>.
-const version = "0.1.0"
+// version is the release version; the release script stamps it from the tag
+// and a checkout build keeps 0.1.0.
+var version = "0.1.0"
 
 // Run executes scanparse with the arguments after the program name and returns
 // its exit code.
