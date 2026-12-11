@@ -6,7 +6,7 @@ Issues are local markdown files under `.scratch/<feature>/`.
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root.
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. The scanner-pack and executable-adapter contract is `docs/scanners.md`.
 
 ### Conventions
 
