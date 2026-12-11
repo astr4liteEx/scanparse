@@ -1,0 +1,306 @@
+[
+  {
+    "input": "cpe:/a:apache:tomcat:8.5.62",
+    "parsed": true,
+    "ok": true,
+    "key": "a:apache:tomcat",
+    "part": "a",
+    "vendor": "apache",
+    "product": "tomcat",
+    "version": "8.5.62",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:2.3:a:apache:tomcat:8.5.62:*:*:*:*:*:*:*",
+    "parsed": true,
+    "ok": true,
+    "key": "a:apache:tomcat",
+    "part": "a",
+    "vendor": "apache",
+    "product": "tomcat",
+    "version": "8.5.62",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:2.3:a:apache:tomcat",
+    "parsed": true,
+    "ok": true,
+    "key": "a:apache:tomcat",
+    "part": "a",
+    "vendor": "apache",
+    "product": "tomcat",
+    "version": "",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "CPE:/a:OpenBSD:OpenSSH",
+    "parsed": true,
+    "ok": true,
+    "key": "a:openbsd:openssh",
+    "part": "a",
+    "vendor": "openbsd",
+    "product": "openssh",
+    "version": "",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "x-cpe:/a:java:java:1.8",
+    "parsed": true,
+    "ok": true,
+    "key": "a:java:java",
+    "part": "a",
+    "vendor": "java",
+    "product": "java",
+    "version": "1.8",
+    "qualifiers": [],
+    "unofficial": true
+  },
+  {
+    "input": "cpe:/a:joomla:joomla%21:3.9",
+    "parsed": true,
+    "ok": true,
+    "key": "a:joomla:joomla!",
+    "part": "a",
+    "vendor": "joomla",
+    "product": "joomla!",
+    "version": "3.9",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:2.3:a:joomla:joomla\\!:3.9:*:*:*:*:*:*:*",
+    "parsed": true,
+    "ok": true,
+    "key": "a:joomla:joomla!",
+    "part": "a",
+    "vendor": "joomla",
+    "product": "joomla!",
+    "version": "3.9",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/a:openbsd:openssh:8.4:p1",
+    "parsed": true,
+    "ok": true,
+    "key": "a:openbsd:openssh",
+    "part": "a",
+    "vendor": "openbsd",
+    "product": "openssh",
+    "version": "8.4",
+    "qualifiers": [
+      "p1"
+    ],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/a:apache:tomcat:8.5.62:*",
+    "parsed": true,
+    "ok": true,
+    "key": "a:apache:tomcat",
+    "part": "a",
+    "vendor": "apache",
+    "product": "tomcat",
+    "version": "8.5.62",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/o:microsoft:windows_10:22h2:x64",
+    "parsed": true,
+    "ok": true,
+    "key": "o:microsoft:windows_10",
+    "part": "o",
+    "vendor": "microsoft",
+    "product": "windows_10",
+    "version": "22h2",
+    "qualifiers": [
+      "x64"
+    ],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:2.3:o:cisco:ios:15.2\\(4\\)e7:*:*:*:*:*:*:*",
+    "parsed": true,
+    "ok": true,
+    "key": "o:cisco:ios",
+    "part": "o",
+    "vendor": "cisco",
+    "product": "ios",
+    "version": "15.2(4)e7",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/o:canonical:ubuntu_linux:20.04:-:lts",
+    "parsed": true,
+    "ok": true,
+    "key": "o:canonical:ubuntu_linux",
+    "part": "o",
+    "vendor": "canonical",
+    "product": "ubuntu_linux",
+    "version": "20.04",
+    "qualifiers": [
+      "",
+      "lts"
+    ],
+    "unofficial": false
+  },
+  {
+    "input": "CPE:/a:Apache:Tomcat:8.5.62:-:LTS",
+    "parsed": true,
+    "ok": true,
+    "key": "a:apache:tomcat",
+    "part": "a",
+    "vendor": "apache",
+    "product": "tomcat",
+    "version": "8.5.62",
+    "qualifiers": [
+      "",
+      "lts"
+    ],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/a:apache:http_server:2.4.58",
+    "parsed": true,
+    "ok": true,
+    "key": "a:apache:http_server",
+    "part": "a",
+    "vendor": "apache",
+    "product": "http_server",
+    "version": "2.4.58",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/a:*:tomcat",
+    "parsed": true,
+    "ok": false,
+    "key": "",
+    "part": "a",
+    "vendor": "",
+    "product": "tomcat",
+    "version": "",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/a:apache:-:1.0",
+    "parsed": true,
+    "ok": false,
+    "key": "",
+    "part": "a",
+    "vendor": "apache",
+    "product": "",
+    "version": "1.0",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/a::tomcat",
+    "parsed": true,
+    "ok": false,
+    "key": "",
+    "part": "a",
+    "vendor": "",
+    "product": "tomcat",
+    "version": "",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/a:192.0.2.1:tomcat",
+    "parsed": true,
+    "ok": false,
+    "key": "",
+    "part": "a",
+    "vendor": "192.0.2.1",
+    "product": "tomcat",
+    "version": "",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/a:acme:192.0.2.1",
+    "parsed": true,
+    "ok": false,
+    "key": "",
+    "part": "a",
+    "vendor": "acme",
+    "product": "192.0.2.1",
+    "version": "",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/a:%5B2001%3Adb8%3A%3A1%5D:tomcat",
+    "parsed": true,
+    "ok": false,
+    "key": "",
+    "part": "a",
+    "vendor": "[2001:db8::1]",
+    "product": "tomcat",
+    "version": "",
+    "qualifiers": [],
+    "unofficial": false
+  },
+  {
+    "input": "cpe:/x:apache:tomcat",
+    "parsed": false,
+    "ok": false,
+    "key": ""
+  },
+  {
+    "input": "cpe:/a:apache",
+    "parsed": false,
+    "ok": false,
+    "key": ""
+  },
+  {
+    "input": "tomcat",
+    "parsed": false,
+    "ok": false,
+    "key": ""
+  },
+  {
+    "input": "cpe:/a:apache:tom cat",
+    "parsed": false,
+    "ok": false,
+    "key": ""
+  },
+  {
+    "input": "cpe:/a:apache:%zz",
+    "parsed": false,
+    "ok": false,
+    "key": ""
+  },
+  {
+    "input": "cpe:2.3:a:apache",
+    "parsed": false,
+    "ok": false,
+    "key": ""
+  },
+  {
+    "input": "cpe:/",
+    "parsed": false,
+    "ok": false,
+    "key": ""
+  },
+  {
+    "input": "p-cpe:/a:canonical:ubuntu_linux:openssl",
+    "parsed": false,
+    "ok": false,
+    "key": ""
+  },
+  {
+    "input": "",
+    "parsed": false,
+    "ok": false,
+    "key": ""
+  }
+]
