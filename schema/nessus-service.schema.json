@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/astr4liteEx/nessie/schema/nessus-service.schema.json",
-  "title": "nessie service record",
-  "description": "One Service: a Host, port and protocol where any Result has a port other than 0. Emitted by the starter services extension, owned by nessie. Draft (2026-11-23), schema version 1.",
+  "title": "scanparse service record",
+  "description": "One Service: a Host, port and protocol where any Result has a port other than 0. Emitted by the starter services extension, owned by scanparse. Draft (2026-11-23), schema version 1.",
   "type": "object",
   "properties": {
     "kind": {

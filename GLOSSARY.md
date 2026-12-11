@@ -17,7 +17,7 @@ One nmap Scripting Engine check, a `<script>` in the XML. It becomes one shared 
 _Avoid_: plugin (that is Nessus's), check (alone)
 
 **Nessus plugin**:
-One of Nessus's checks, identified by its Nessus plugin ID. Always written in full: the bare word "plugin" means an report plugin.
+One of Nessus's checks, identified by its Nessus plugin ID. Always written in full: the bare word "plugin" means a report plugin.
 _Avoid_: plugin (alone), check, test
 
 **Nessus plugin ID**:

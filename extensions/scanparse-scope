@@ -9,13 +9,13 @@ LIB='include "scanparse";' # release.sh inlines extensions/scanparse.jq here
 
 describe() {
 	cat <<EOF
-{"summary":"Emit an report scope record per Host, for report scope add","usage":"scanparse scope [scan.nessus...] (or hosts or results records on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source"]}
+{"summary":"Emit a report scope record per Host, for report scope add","usage":"scanparse scope [scan.nessus...] (or hosts or results records on stdin)","version":"$VERSION","input":"records","output":"records","roles":["source"]}
 EOF
 }
 
 usage() {
 	cat <<'EOF'
-Emit an report scope record per Host, for report scope add
+Emit a report scope record per Host, for report scope add
 
 Usage: scanparse scope [scan.nessus...]   (or nessus-host or nessus-result records on stdin)
 

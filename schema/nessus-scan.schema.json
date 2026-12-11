@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/astr4liteEx/nessie/schema/nessus-scan.schema.json",
-  "title": "nessie scan record",
+  "title": "scanparse scan record",
   "description": "One scan's summary: its names, server preferences, counts and scanner version. Draft (2026-11-23), schema version 1.",
   "type": "object",
   "properties": {

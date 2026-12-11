@@ -12,7 +12,7 @@ import (
 	"github.com/astr4liteEx/chainkit/record"
 )
 
-// version is the release in Cargo.toml; release builds are tagged v<version>.
+// version is the release version; release builds are tagged v<version>.
 const version = "0.1.0"
 
 // Run executes scanparse with the arguments after the program name and returns
