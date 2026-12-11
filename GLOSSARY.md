@@ -50,6 +50,10 @@ _Avoid_: port, endpoint (alone), listener
 The name of a record's schema, carried in its `kind` member. scanparse's kinds are prefixed with the data they describe (`nessus-`), never with the tool's name.
 _Avoid_: record type, scanparse-* (that names executables)
 
+**Schema identity (`nessie`)**:
+The historical `$id` namespace of scanparse's `nessus-*` schemas. It stays stable and keeps resolving; it is an alias, not a rename to match the project or its binary. Changing it needs evidence from each consumer that resolves the id, plus a migration.
+_Avoid_: renaming it to `scanparse/` (not approved)
+
 **Extension**:
 An executable named `scanparse-<name>` that scanparse runs for `scanparse <name>` when it has no built-in verb of that name.
 _Avoid_: plugin (that is report's), script, addon

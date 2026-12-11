@@ -50,7 +50,6 @@ func newTool() *cli.Tool {
 			"Each source command reads XML only, from files or stdin; at most one input may be -.\n" +
 			"A compressed scan: zcat scan.nessus.gz | scanparse results",
 		Version: version,
-		Format:  2, // NessusClientData_v2, report's format
 		SchemaVersions: map[string]int{
 			"observation":    1,
 			"host":           1,
