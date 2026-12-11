@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bufio"
 	"context"
 	"os"
 	"os/exec"
@@ -247,9 +248,19 @@ func TestExtensionsReceiveSigtermAndExitLikeAShell(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	buf := make([]byte, 6)
-	if _, err := stderr.Read(buf); err != nil || string(buf) != "ready\n" {
-		t.Fatalf("ready line = %q, %v", buf, err)
+	br := bufio.NewReader(stderr)
+	for {
+		line, err := br.ReadString('\n')
+		if err != nil {
+			t.Fatalf("ready line: %v", err)
+		}
+		if strings.Contains(line, "No sandbox is claimed") {
+			continue
+		}
+		if line != "ready\n" {
+			t.Fatalf("ready line = %q", line)
+		}
+		break
 	}
 	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatal(err)

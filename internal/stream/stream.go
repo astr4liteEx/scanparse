@@ -21,6 +21,7 @@ import (
 	"github.com/astr4liteEx/scanparse/internal/nessus"
 	"github.com/astr4liteEx/scanparse/internal/nmap"
 	"github.com/astr4liteEx/scanparse/internal/record"
+	"github.com/astr4liteEx/scanparse/internal/scanner"
 	"github.com/astr4liteEx/scanparse/internal/shared"
 )
 
@@ -455,7 +456,16 @@ type Options struct {
 func Read(name string, src *bufio.Reader, format input.Format, opts Options, d *diag.Diag, on func(Event) bool) bool {
 	switch format.Kind {
 	case input.XML:
-		if format.Scanner == input.ScannerNmap {
+		desc, ok := scanner.Lookup(format.Scanner)
+		if !ok {
+			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: scanparse reads Nessus and nmap scans", format.Root))
+			return false
+		}
+		if !desc.Stream {
+			d.Error(diag.Path(name), string(desc.Name)+" scans are not read by this command")
+			return false
+		}
+		if desc.Name == scanner.Nmap {
 			if opts.Raw {
 				d.Error(diag.Path(name), "nmap scans have no lossless record kind; --raw is for Nessus scans")
 				return false

@@ -232,3 +232,38 @@ func TestWarnsOnEmptyScansAndReplacements(t *testing.T) {
 		t.Fatalf("err = %q", err)
 	}
 }
+
+// TestLargePluginOutputIsSkippedWhenOptedOut checks A5: --output off consumes
+// the element without building its text, while the same reference checks run.
+func TestLargePluginOutputIsSkippedWhenOptedOut(t *testing.T) {
+	big := strings.Repeat("x", 4<<20)
+	xml := `<NessusClientData_v2><Report><ReportHost name="h">` +
+		`<ReportItem port="1" svc_name="a" protocol="tcp" severity="0" pluginID="1" pluginName="n" pluginFamily="f">` +
+		`<plugin_output>` + big + `</plugin_output><synopsis>s</synopsis></ReportItem>` +
+		`</ReportHost></Report></NessusClientData_v2>`
+	c, ok, err := run(xml, Options{})
+	if !ok || err != "" {
+		t.Fatalf("opt-out: ok=%v err=%q", ok, err)
+	}
+	if len(c.Items) != 1 || c.Items[0].Item.PluginOutput != nil {
+		t.Fatalf("opt-out kept output: %+v", c.Items)
+	}
+	if len(c.Items[0].Item.Elements) != 1 || c.Items[0].Item.Elements[0].Name != "synopsis" {
+		t.Fatalf("opt-out elements = %+v", c.Items[0].Item.Elements)
+	}
+	c, ok, err = run(xml, Options{Output: true})
+	if !ok || err != "" {
+		t.Fatalf("output: ok=%v err=%q", ok, err)
+	}
+	if c.Items[0].Item.PluginOutput == nil || len(*c.Items[0].Item.PluginOutput) != len(big) {
+		t.Fatalf("output length = %d, want %d", len(*c.Items[0].Item.PluginOutput), len(big))
+	}
+
+	bad := `<NessusClientData_v2><Report><ReportHost name="h">` +
+		`<ReportItem port="1" svc_name="a" protocol="tcp" severity="0" pluginID="1" pluginName="n" pluginFamily="f">` +
+		`<plugin_output>&nbsp;</plugin_output></ReportItem></Host></Report></NessusClientData_v2>`
+	_, ok, err = run(bad, Options{})
+	if ok || !strings.Contains(err, "unknown entity &nbsp;") {
+		t.Fatalf("opt-out unknown entity: ok=%v err=%q", ok, err)
+	}
+}

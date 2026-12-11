@@ -12,6 +12,7 @@ import (
 	"github.com/astr4liteEx/scanparse/internal/diag"
 	"github.com/astr4liteEx/scanparse/internal/input"
 	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/scanner"
 	"github.com/astr4liteEx/scanparse/internal/stream"
 	"github.com/astr4liteEx/scanparse/internal/verbs"
 )
@@ -165,12 +166,15 @@ func streamOptions(cmd *cobra.Command, verb string, output bool, minSeverity str
 	return opts, nil
 }
 
-// streamAnnotations are the pipeline metadata the record verbs advertise.
+// streamAnnotations are the pipeline metadata the record verbs advertise:
+// they read every scanner's XML or a records stream.
 func streamAnnotations(roles string) map[string]string {
 	return map[string]string{
-		cli.InputAnnotation:  "xml/nessus",
+		cli.InputAnnotation:  scanner.Inputs(scanner.Streamable()),
 		cli.OutputAnnotation: "records",
 		cli.RolesAnnotation:  roles,
+		cli.ReadsAnnotation:  "nessus-result,observation",
+		cli.EmitsAnnotation:  "observation,nessus-result",
 	}
 }
 

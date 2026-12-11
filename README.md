@@ -19,7 +19,7 @@ scanparse turns a Nessus `.nessus` export or an nmap XML export into one JSON re
 
 ## Features
 
-- **Streaming:** a 400 MB scan converts in seconds at flat memory. The Policy section, often most of the file, is skipped without being read into memory.
+- **Streaming:** a 400 MB scan converts in seconds at flat memory. The Policy section, often most of the file, is skipped without being read into memory, and an opt-out `plugin_output` is consumed without building its text.
 - **Shared by default:** `results` emits scanner-neutral `observation` records for the rest of the chain. `--raw` keeps the lossless `nessus-result` stream, where every ReportItem element stays in `elements` and plugin output is opt-in with `--output`.
 - **Chainable:** JSON Lines, `--describe` for every verb, and exit codes that tell problems from usage errors. It doubles as an [report](https://github.com/astr4liteEx/report) plugin.
 - **Assets:** `assets` reads a Nessus scan's plugin output, or an nmap XML export, and emits shared `host`, `component` and `service` records, with a stable identity and order, for an inventory to import.
@@ -125,6 +125,11 @@ scanparse results --output scan.xml | scanparse items
 - `scanner` is `nmap` on every record; `observed_at` is the host's end time, else its start, from nmap's epoch fields. Hosts, aliases, addresses and services are ordered by their identity, not by the order nmap wrote them.
 - nmap's fixed `<!DOCTYPE nmaprun>` is accepted. Any other doctype, an internal subset, an entity declaration, malformed XML or a truncated scan is an error problem; hosts read before the break are still emitted.
 - nmap has no lossless scanparse kind, no scan summary and no package list, so `--raw`, `hosts`, `scan` and `assets --packages` do not apply to it.
+- nmap observations are **inventory-only** for now: `check_id` is the NSE script id, which is not a downstream catalog key. No plugin ID is synthesized from it, and a matching tool that does not know the `nmap` scanner skips them. A real nmap key definition is a separate product decision (U13).
+
+### Scanner contract
+
+One internal descriptor per scanner is the only routing table: its XML roots, whether `results`/`items`/`merge`/`diff` and `assets` read it, its lossless kinds, the shared kinds it emits, whether `assets --packages` applies, and whether its observations carry a downstream matching key. The source and stream commands look a scanner up from that descriptor, and their `--describe` answers take the real input, `reads` and `emits` from it. The scanner set is closed: a new scanner is a parser package plus a descriptor, not a new branch in every command. An XML root that is neither Nessus nor nmap gets one clear error.
 
 ### Comparing scans
 
@@ -163,7 +168,7 @@ Every record has `kind` and `schema_version`. The shared kinds are defined in ch
 - `host.fqdn` and `host.ip` come from the `host-fqdn` and `host-ip` tags, when present.
 - `assets` maps the scan onto chainkit's shared kinds: `hostname` is the fullest name (FQDN, then name, then properties), `ips` the scanned address, and every `component` and `service` links back by `hostname` and `ip`. Components keep the scanner's OS wording, hardware make and model, installed software and package lists; claims stay in the `results` observations. The same address scanned under several names is one host with aliases; a name at two addresses in one scan is an error; contradictory hardware, OS names or service names are kept as the first value with a warning problem.
 - `merge` and `diff` match Hosts on fqdn, then ip, then name, and Results on Host, `plugin_id`, `port` and `protocol`.
-- An Item whose line would pass 16 MiB (a big inventory plugin with `--output`) is split into parts, each with `part: {index, count}`; merge them by `plugin_id`. To avoid parts altogether, stay with `results --output`, where each line is one Result.
+- An Item whose line would pass 16 MiB (a big inventory plugin with `--output`) is split into parts, each with `part: {index, count}`; merge them by `plugin_id`. To avoid parts altogether, stay with `results --output`, where each line is one Result. `--output` keeps the whole field, so its size is bounded by what you asked to keep; without `--output`, `plugin_output` is skipped without being built.
 
 What scanparse leaves out (the Policy's plugin preferences, attachments' attributes) is still in the XML, for `xmllint --xpath` or `xq`:
 

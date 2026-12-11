@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/astr4liteEx/scanparse/internal/scanner"
 )
 
 func TestSniffScannerFromRoot(t *testing.T) {
@@ -14,15 +16,15 @@ func TestSniffScannerFromRoot(t *testing.T) {
 		in      string
 		kind    Kind
 		root    string
-		scanner Scanner
+		scanner scanner.Scanner
 	}{
-		{"nessus", `<?xml version="1.0"?><NessusClientData_v2></NessusClientData_v2>`, XML, "NessusClientData_v2", ScannerNessus},
-		{"nessus v1", `<NessusClientData></NessusClientData>`, XML, "NessusClientData", ScannerNessus},
-		{"nmap doctype", `<?xml version="1.0"?><!DOCTYPE nmaprun><nmaprun scanner="nmap"/>`, XML, "nmaprun", ScannerNmap},
-		{"nmap comment", "<!-- hand-written -->\n<nmaprun/>", XML, "nmaprun", ScannerNmap},
-		{"unknown", `<report/>`, XML, "report", ScannerNone},
-		{"jsonl", `{"kind":"host"}`, JSONL, "", ScannerNone},
-		{"empty", "", Empty, "", ScannerNone},
+		{"nessus", `<?xml version="1.0"?><NessusClientData_v2></NessusClientData_v2>`, XML, "NessusClientData_v2", scanner.Nessus},
+		{"nessus v1", `<NessusClientData></NessusClientData>`, XML, "NessusClientData", scanner.Nessus},
+		{"nmap doctype", `<?xml version="1.0"?><!DOCTYPE nmaprun><nmaprun scanner="nmap"/>`, XML, "nmaprun", scanner.Nmap},
+		{"nmap comment", "<!-- hand-written -->\n<nmaprun/>", XML, "nmaprun", scanner.Nmap},
+		{"unknown", `<report/>`, XML, "report", scanner.None},
+		{"jsonl", `{"kind":"host"}`, JSONL, "", scanner.None},
+		{"empty", "", Empty, "", scanner.None},
 	}
 	for _, c := range cases {
 		c := c
@@ -60,7 +62,7 @@ func TestSniffBOMAndWhitespace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Scanner != ScannerNmap || f.Root != "nmaprun" {
+	if f.Scanner != scanner.Nmap || f.Root != "nmaprun" {
 		t.Errorf("format = %+v", f)
 	}
 }
@@ -71,14 +73,14 @@ func TestSniffTruncatedRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Scanner != ScannerNmap || f.Root != "nmaprun" {
+	if f.Scanner != scanner.Nmap || f.Root != "nmaprun" {
 		t.Errorf("truncated root = %+v", f)
 	}
 	f, err = Sniff(bufio.NewReader(strings.NewReader("<nmap")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Scanner != ScannerNmap {
+	if f.Scanner != scanner.Nmap {
 		// A prefix is not the complete name; routing it to Nessus is safe,
 		// because that parser then reports a root/truncation problem.
 		t.Logf("partial root = %+v (left for the Nessus error path)", f)

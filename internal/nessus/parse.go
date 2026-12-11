@@ -419,15 +419,22 @@ func (p *parser) item(attrs []byte) (itemResult, error) {
 		switch ev.kind {
 		case eventStart:
 			name := ev.name
+			if name == "plugin_output" && !p.opts.Output {
+				// An opt-out field is skipped without building its text, so a
+				// large output does not count against the flat-memory bound.
+				// The same well-formedness and reference checks still run.
+				if err := p.discardText(); err != nil {
+					return itemInvalid, err
+				}
+				continue
+			}
 			value, err := p.text()
 			if err != nil {
 				return itemInvalid, err
 			}
 			if name == "plugin_output" {
-				if p.opts.Output {
-					v := value
-					p.itemValue.PluginOutput = &v
-				}
+				v := value
+				p.itemValue.PluginOutput = &v
 				continue
 			}
 			var values []string
@@ -588,7 +595,16 @@ func forEachAttr(attrs []byte, f func(key string, value []byte) error) error {
 
 // text is the text of the element just started, up to its end: text, CDATA
 // and references concatenated; nested elements contribute their text.
-func (p *parser) text() (string, error) {
+func (p *parser) text() (string, error) { return p.readText(true) }
+
+// discardText consumes the element just started with the same checks as text
+// but keeps no bytes, for an opt-out plugin_output.
+func (p *parser) discardText() error {
+	_, err := p.readText(false)
+	return err
+}
+
+func (p *parser) readText(keep bool) (string, error) {
 	var b strings.Builder
 	depth := uint32(0)
 	for {
@@ -598,17 +614,25 @@ func (p *parser) text() (string, error) {
 		}
 		switch ev.kind {
 		case eventText:
-			b.Write(ev.text)
+			if keep {
+				b.Write(ev.text)
+			}
 		case eventCData:
-			b.Write(ev.text)
+			if keep {
+				b.Write(ev.text)
+			}
 		case eventRef:
 			r, how := resolveRef(ev.name)
 			switch how {
 			case resolvedChar:
-				b.WriteRune(r)
+				if keep {
+					b.WriteRune(r)
+				}
 			case resolvedReplaced:
 				p.x.replacedRefs++
-				b.WriteRune('\uFFFD')
+				if keep {
+					b.WriteRune('\uFFFD')
+				}
 			default:
 				return "", stop(fmt.Sprintf("unknown entity &%s;: only the five predefined entities and numeric references exist without a DTD", ev.name))
 			}
