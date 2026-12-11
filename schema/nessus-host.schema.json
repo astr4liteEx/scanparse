@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/astr4liteEx/nessie/schema/nessus-host.schema.json",
-  "title": "nessie host record",
+  "title": "scanparse host record",
   "description": "One Host, every HostProperties tag it carries, and its Result counts. Draft (2026-11-23), schema version 1.",
   "type": "object",
   "properties": {

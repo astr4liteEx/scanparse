@@ -146,7 +146,7 @@ For a large scan you'll query more than once, convert it once and work from the 
 
 ## Records
 
-Every record has `kind` and `schema_version`. The shared kinds are defined in chainkit's `schema/`; scanparse's lossless kinds are in [`schema/`](schema). A `nessus-result` looks like this (trimmed):
+Every record has `kind` and `schema_version`. The shared kinds are defined in chainkit's `schema/`; scanparse's lossless kinds are in [`schema/`](schema). The `nessus-*` schema files keep their historical `nessie` `$id`; the kinds are scanparse's lossless Nessus records. A `nessus-result` looks like this (trimmed):
 
 ```json
 {"kind":"nessus-result","schema_version":1,

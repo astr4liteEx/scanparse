@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/astr4liteEx/nessie/schema/nessus-item.schema.json",
-  "title": "nessie item record",
+  "title": "scanparse item record",
   "description": "One Item: all of one Nessus plugin's Results in the input, grouped by Host and endpoint. Draft (2026-11-23), schema version 1.",
   "type": "object",
   "properties": {
