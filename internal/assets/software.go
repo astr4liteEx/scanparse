@@ -8,7 +8,7 @@ import (
 
 	"github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/scanparse/internal/cpe"
+	"github.com/astr4liteEx/chainkit/cpe"
 	"github.com/astr4liteEx/scanparse/internal/nessus"
 	"github.com/astr4liteEx/scanparse/internal/vers"
 )
@@ -29,7 +29,7 @@ func oneProduct(names []string) (cpe.Name, bool) {
 	var apps, others []cpe.Name
 	for _, s := range names {
 		n, ok := cpe.Parse(s)
-		if !ok {
+		if !ok || !n.Specific() {
 			continue
 		}
 		list := &others

@@ -18,7 +18,7 @@ import (
 
 	"github.com/astr4liteEx/chainkit/record"
 
-	"github.com/astr4liteEx/scanparse/internal/cpe"
+	"github.com/astr4liteEx/chainkit/cpe"
 	"github.com/astr4liteEx/scanparse/internal/nessus"
 )
 
@@ -326,7 +326,7 @@ func hostTime(p map[string]string, key string) time.Time {
 func (h *host) addCPEs(text string) {
 	for _, l := range cpeLines(text) {
 		n, ok := cpe.Parse(l.name)
-		if !ok {
+		if !ok || !n.Specific() {
 			continue
 		}
 		n.Version = cleanVersion(n.Version)
