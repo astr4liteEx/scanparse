@@ -239,7 +239,13 @@ func AppendProblem(dst []byte, p diag.Problem) []byte {
 	if level == "" {
 		level = "error"
 	}
-	dst = append(dst, `,"rule":"input","level":`...)
+	rule := p.Rule
+	if rule == "" {
+		rule = "input"
+	}
+	dst = append(dst, `,"rule":`...)
+	dst = jsonl.AppendString(dst, rule)
+	dst = append(dst, `,"level":`...)
 	dst = jsonl.AppendString(dst, level)
 	dst = append(dst, `,"message":`...)
 

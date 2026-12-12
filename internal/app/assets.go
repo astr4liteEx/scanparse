@@ -13,6 +13,7 @@ import (
 	"github.com/astr4liteEx/scanparse/internal/assets"
 	"github.com/astr4liteEx/scanparse/internal/diag"
 	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/pack"
 	"github.com/astr4liteEx/scanparse/internal/scanner"
 )
 
@@ -28,7 +29,11 @@ func assetsCommand() *cobra.Command {
 		Example:     "scanparse assets [--packages] [--plain] <scan>... | -",
 		Annotations: assetAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag) {
+			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, p *pack.Pack, d *diag.Diag) {
+				if p != nil {
+					p.EmitAssets(w, path, src, packages, d)
+					return
+				}
 				if !desc.Assets {
 					d.Error(diag.Path(path), "assets does not read "+string(desc.Name)+" scans")
 					return

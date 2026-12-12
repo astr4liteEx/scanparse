@@ -1,0 +1,45 @@
+schema_version: 1
+id: acme
+version: 1.0.0
+name: Acme Scanner export
+description: Reads the invented XML export written by Acme Scanner.
+maintainer: Acme documentation team
+license: Apache-2.0
+homepage: https://docs.example.test/acme/export
+tags: [format:xml, vendor:acme]
+input: xml
+detect:
+  - xml:
+      roots: [AcmeScan]
+capabilities:
+  stream: true
+  assets: true
+  packages: false
+mapping:
+  stream:
+    - name: finding
+      kind: observation
+      foreach: /AcmeScan/hosts/host/findings/finding
+      members:
+        check_id: {path: "@id"}
+        title: {path: title}
+        target.host: {path: ../../@name}
+        target.ip: {path: ../../@address}
+        target.port: {value: 443, type: integer}
+        target.protocol: {value: tcp}
+        severity: {path: "@severity", values: {"3": high, "2": medium}, default: info}
+        observed_at: {path: time, time: unix}
+        cve: {path: cve, many: true, optional: true}
+        evidence: {path: description, optional: true}
+  assets:
+    - name: host
+      kind: host
+      foreach: /AcmeScan/hosts/host
+      members:
+        hostname: {path: "@name"}
+        ips: {path: "@address", many: true}
+        type: {value: server}
+fixtures:
+  - name: basic
+    input: fixtures/basic.xml
+    records: fixtures/basic.jsonl
