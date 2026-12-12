@@ -17,6 +17,17 @@ jobs:
       - run: |
           mv .chainkit-workflow-checkout "$RUNNER_TEMP/chainkit"
           ln -sfn "$RUNNER_TEMP/chainkit" ../chainkit
+      # The conformance spec resolves ../../../scanparse to $RUNNER_TEMP/scanparse,
+      # but this checkout only exists in GITHUB_WORKSPACE. Link it there, and
+      # fail rather than replace anything already at the path.
+      - name: Link scanparse checkout into RUNNER_TEMP
+        run: |
+          target="$RUNNER_TEMP/${GITHUB_REPOSITORY#*/}"
+          if [ -e "$target" ] || [ -L "$target" ]; then
+            echo "::error::$target already exists; refusing to replace it"
+            exit 1
+          fi
+          ln -sfn "$GITHUB_WORKSPACE" "$target"
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.5'
