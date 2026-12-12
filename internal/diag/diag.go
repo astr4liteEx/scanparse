@@ -30,6 +30,7 @@ type Problem struct {
 	Path    string
 	Line    *uint64
 	Column  *uint64
+	Rule    string
 	Level   string
 	Message string
 }
@@ -45,7 +46,10 @@ type Diag struct {
 func New(w io.Writer) *Diag { return &Diag{w: w} }
 
 // Error reports an error: the run will exit 1.
-func (d *Diag) Error(loc Loc, msg string) {
+func (d *Diag) Error(loc Loc, msg string) { d.ErrorRule(loc, "input", msg) }
+
+// ErrorRule reports an error with an explicit problem rule.
+func (d *Diag) ErrorRule(loc Loc, rule, msg string) {
 	d.failed = true
 	msg = strings.ReplaceAll(msg, "\n", " ")
 	d.emit(loc, "", msg)
@@ -53,7 +57,7 @@ func (d *Diag) Error(loc Loc, msg string) {
 	if loc.Path != nil {
 		path = *loc.Path
 	}
-	p := Problem{Path: path, Message: msg}
+	p := Problem{Path: path, Rule: rule, Message: msg}
 	if loc.Line != nil {
 		line := *loc.Line
 		p.Line = &line

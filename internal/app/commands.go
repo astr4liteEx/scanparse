@@ -14,13 +14,14 @@ import (
 	"github.com/astr4liteEx/scanparse/internal/diag"
 	"github.com/astr4liteEx/scanparse/internal/input"
 	"github.com/astr4liteEx/scanparse/internal/nessus"
+	"github.com/astr4liteEx/scanparse/internal/pack"
 	"github.com/astr4liteEx/scanparse/internal/scanner"
 	"github.com/astr4liteEx/scanparse/internal/verbs"
 )
 
 // source writes the records of one scan. desc is the parsed XML root's
 // scanner descriptor; an unknown root is an error before a source runs.
-type source func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag)
+type source func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, p *pack.Pack, d *diag.Diag)
 
 // resultsCommand is `scanparse results`: one observation per Nessus Result or
 // nmap NSE script, or one lossless nessus-result per ReportItem with --raw.
@@ -43,7 +44,15 @@ func resultsCommand() *cobra.Command {
 				}
 				opts.MinSeverity = &sev
 			}
-			return runSources(cmd, args, "results", profileResults, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag) {
+			return runSources(cmd, args, "results", profileResults, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, p *pack.Pack, d *diag.Diag) {
+				if p != nil {
+					if raw {
+						d.Error(diag.Path(path), string(p.ID)+" has no lossless record kind; --raw is for Nessus scans")
+						return
+					}
+					p.EmitStream(w, path, src, d)
+					return
+				}
 				if !desc.Stream {
 					d.Error(diag.Path(path), "results does not read "+string(desc.Name)+" scans")
 					return
@@ -81,7 +90,7 @@ func hostsCommand() *cobra.Command {
 		Example:     "scanparse hosts [--plain] <scan.nessus>... | -",
 		Annotations: losslessAnnotations("nessus-host"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "hosts", profileHosts, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag) {
+			return runSources(cmd, args, "hosts", profileHosts, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, _ *pack.Pack, d *diag.Diag) {
 				if !desc.HasLossless("nessus-host") {
 					d.Error(diag.Path(path), string(desc.Name)+" has no nessus-host records; use `scanparse assets` for shared hosts")
 					return
@@ -102,7 +111,7 @@ func scanCommand() *cobra.Command {
 		Example:     "scanparse scan <scan.nessus>... | -",
 		Annotations: losslessAnnotations("nessus-scan"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "scan", profileScan, false, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, d *diag.Diag) {
+			return runSources(cmd, args, "scan", profileScan, false, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, _ *pack.Pack, d *diag.Diag) {
 				if !desc.HasLossless("nessus-scan") {
 					d.Error(diag.Path(path), string(desc.Name)+" has no scan-summary record kind; read its hosts and services with `scanparse assets`")
 					return
@@ -145,7 +154,7 @@ func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each 
 		return true
 	}
 	defer src.Close()
-	br := bufio.NewReaderSize(src, 64<<10)
+	br := bufio.NewReaderSize(src, 2<<20)
 	format, err := input.Sniff(br)
 	if err != nil {
 		d.Error(diag.Path(name), "can't read: "+readError(err))
@@ -155,19 +164,55 @@ func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each 
 	case input.XML:
 		s, ok := scanner.Lookup(format.Scanner)
 		if !ok {
-			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: scanparse reads Nessus and nmap scans", format.Root))
+			p, err := detectPack(br, format, d)
+			if err != nil {
+				d.Error(diag.Path(name), err.Error())
+				return true
+			}
+			if p != nil {
+				each(w, name, br, p.Descriptor(), p, d)
+				if tw, ok := w.(*trackedWriter); ok {
+					return !tw.failed()
+				}
+				return true
+			}
+			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: scanparse reads Nessus and nmap scans; run scanparse scanners list or install a pack", format.Root))
 			return true
 		}
-		each(w, name, br, s.Descriptor(), d)
+		each(w, name, br, s.Descriptor(), nil, d)
 		if tw, ok := w.(*trackedWriter); ok {
 			return !tw.failed()
 		}
 		return true
 	case input.JSONL:
+		p, err := detectPack(br, format, d)
+		if err != nil {
+			d.Error(diag.Path(name), err.Error())
+			return true
+		}
+		if p != nil {
+			each(w, name, br, p.Descriptor(), p, d)
+			if tw, ok := w.(*trackedWriter); ok {
+				return !tw.failed()
+			}
+			return true
+		}
 		d.Error(diag.Path(name), fmt.Sprintf("this is a JSON Lines stream, not a .nessus scan: %s reads the scan itself", verb))
 	case input.Empty:
 		d.Error(diag.Path(name), "not a Nessus scan: the input is empty")
 	case input.Other:
+		p, err := detectPack(br, format, d)
+		if err != nil {
+			d.Error(diag.Path(name), err.Error())
+			return true
+		}
+		if p != nil {
+			each(w, name, br, p.Descriptor(), p, d)
+			if tw, ok := w.(*trackedWriter); ok {
+				return !tw.failed()
+			}
+			return true
+		}
 		hint := ""
 		if format.First == 'P' || format.First == 0x1f {
 			hint = " (compressed? pipe it through zcat or unzip -p)"
@@ -205,4 +250,39 @@ func readError(err error) string {
 		return fmt.Sprintf("%s (os error %d)", msg, int(errno))
 	}
 	return err.Error()
+}
+
+// detectPack reads the local registry and selects an enabled pack by content.
+// It returns nil when no pack matches; detection errors (ambiguity or a
+// truncated prefix) are returned to the caller as input problems.
+func detectPack(br *bufio.Reader, format input.Format, d *diag.Diag) (*pack.Pack, error) {
+	dir, err := pack.StateDir()
+	if err != nil {
+		return nil, nil
+	}
+	packs, problems, err := pack.Installed(dir)
+	if err != nil {
+		return nil, nil
+	}
+	for _, problem := range problems {
+		d.WarningProblem(diag.Path(problem.Path), problem.Message)
+	}
+	var enabled []*pack.Pack
+	for _, p := range packs {
+		if p.Enabled {
+			enabled = append(enabled, p)
+		}
+	}
+	if len(enabled) == 0 {
+		return nil, nil
+	}
+	sniff, err := pack.Observe(br, format.Root)
+	if err != nil {
+		return nil, err
+	}
+	match, err := pack.Select(enabled, sniff)
+	if err != nil {
+		return nil, err
+	}
+	return match.Pack, nil
 }

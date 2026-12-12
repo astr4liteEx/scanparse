@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AcmeScan version="1.0">
+  <hosts>
+    <host address="192.0.2.10" name="web.example.test">
+      <findings>
+        <finding id="ACME-1" severity="3">
+          <title>Outdated TLS configuration</title>
+          <time>1700000000</time>
+          <description>The service accepts TLS 1.0.</description>
+          <cve>CVE-2020-0001</cve>
+        </finding>
+        <finding id="ACME-2" severity="1">
+          <title>Information banner</title>
+          <time>1700000060</time>
+          <description>Version banner exposed.</description>
+        </finding>
+      </findings>
+    </host>
+  </hosts>
+</AcmeScan>

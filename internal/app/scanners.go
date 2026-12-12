@@ -1,0 +1,278 @@
+package app
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/astr4liteEx/chainkit/cli"
+	ckrecord "github.com/astr4liteEx/chainkit/record"
+
+	"github.com/astr4liteEx/scanparse/internal/diag"
+	"github.com/astr4liteEx/scanparse/internal/pack"
+	"github.com/astr4liteEx/scanparse/internal/record"
+	"github.com/astr4liteEx/scanparse/internal/scanner"
+)
+
+// scannersCommand is the `scanners` administrative command group.
+func scannersCommand() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "scanners",
+		Short: "List, describe, validate and install scanner packs",
+		RunE: func(*cobra.Command, []string) error {
+			return cli.Usagef("scanners: name list, describe, validate, install or remove")
+		},
+	}
+	cmd.AddCommand(scannersListCommand(), scannersDescribeCommand(), scannersValidateCommand(), scannersInstallCommand(), scannersRemoveCommand())
+	return cmd
+}
+
+func scannersListCommand() *cobra.Command {
+	var enabledOnly bool
+	cmd := &cobra.Command{
+		Use:   "list",
+		Short: "List built-in and installed scanner packs",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			packs := pack.Builtins()
+			dir, err := pack.StateDir()
+			if err != nil {
+				return cli.Exit(cli.ExitProblems, fmt.Errorf("scanners: %w", err))
+			}
+			installed, problems, err := pack.Installed(dir)
+			if err != nil {
+				writePackProblems(cmd, pack.Problems{{Rule: "pack.metadata", Path: dir, Message: err.Error()}})
+				return cli.ErrProblems
+			}
+			if len(problems) > 0 {
+				writePackProblems(cmd, problems)
+			}
+			packs = append(packs, installed...)
+			terminal := stdoutIsTerminal(cmd.OutOrStdout()) && !jsonFlag(cmd)
+			for _, p := range packs {
+				if enabledOnly && !p.Enabled {
+					continue
+				}
+				if terminal {
+					writeScannerTable(cmd.OutOrStdout(), p)
+					continue
+				}
+				if err := writeScannerRecord(cmd.OutOrStdout(), p); err != nil {
+					return cli.Exit(cli.ExitProblems, err)
+				}
+			}
+			if len(problems) > 0 {
+				return cli.ErrProblems
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&enabledOnly, "enabled", false, "Show only enabled scanners")
+	return cmd
+}
+
+func scannersDescribeCommand() *cobra.Command {
+	var run bool
+	cmd := &cobra.Command{
+		Use:   "describe <id|file>",
+		Short: "Describe one built-in, installed or file scanner pack",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return cli.Usagef("scanners describe: name one id or file")
+			}
+			p, err := describePack(args[0])
+			if err != nil {
+				if _, ok := err.(pack.Problems); ok {
+					writePackProblems(cmd, err.(pack.Problems))
+					return cli.ErrProblems
+				}
+				return cli.Exit(cli.ExitProblems, fmt.Errorf("scanners describe: %w", err))
+			}
+			if run && p.Adapter != nil {
+				fmt.Fprintln(cmd.ErrOrStderr(), "scanparse: adapter execution is not available yet; describe is structural only")
+			}
+			if run && p.Adapter == nil {
+				return cli.Usagef("scanners describe: --run is only for adapter packs")
+			}
+			return writeScannerRecord(cmd.OutOrStdout(), p)
+		},
+	}
+	cmd.Flags().BoolVar(&run, "run", false, "Run the adapter --describe handshake (adapter packs)")
+	return cmd
+}
+
+func scannersValidateCommand() *cobra.Command {
+	var run bool
+	cmd := &cobra.Command{
+		Use:   "validate <file>...",
+		Short: "Validate scanner pack files and replay data fixtures",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return cli.Usagef("scanners validate: name at least one pack file")
+			}
+			var problems pack.Problems
+			for _, name := range args {
+				p, err := pack.Load(name)
+				if err != nil {
+					problems = append(problems, problemsOf(err)...)
+					continue
+				}
+				if run && p.Adapter != nil {
+					fmt.Fprintf(cmd.ErrOrStderr(), "scanparse: %s: adapter execution is not available yet; checked structure only\n", name)
+				}
+				problems = append(problems, pack.Replay(p)...)
+			}
+			if len(problems) > 0 {
+				writePackProblems(cmd, problems)
+				return cli.ErrProblems
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&run, "run", false, "Run adapter fixtures (adapter packs)")
+	return cmd
+}
+
+func scannersInstallCommand() *cobra.Command {
+	var trust string
+	var enable bool
+	cmd := &cobra.Command{
+		Use:   "install <file>",
+		Short: "Install a scanner pack locally, unknown and disabled by default",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return cli.Usagef("scanners install: name one pack file")
+			}
+			if trust == pack.TrustBuiltin {
+				return cli.Usagef("scanners install: --trust built-in is reserved for embedded packs")
+			}
+			if enable && (trust == "" || trust == pack.TrustUnknown) {
+				return cli.Usagef("scanners install: --enable requires --trust local, community or verified")
+			}
+			dir, err := pack.StateDir()
+			if err != nil {
+				return cli.Exit(cli.ExitProblems, fmt.Errorf("scanners install: %w", err))
+			}
+			rec, err := pack.Install(dir, args[0], trust, enable)
+			if err != nil {
+				if problems, ok := err.(pack.Problems); ok {
+					writePackProblems(cmd, problems)
+					return cli.ErrProblems
+				}
+				writePackProblems(cmd, pack.Problems{{Rule: "pack.fixture", Path: args[0], Message: err.Error()}})
+				return cli.ErrProblems
+			}
+			p, err := pack.Load(filepath.Join(dir, rec.ID, "pack.yaml"))
+			if err != nil {
+				return cli.Exit(cli.ExitProblems, err)
+			}
+			p.Trust, p.Enabled, p.Origin = rec.Trust, rec.Enabled, "local"
+			if p.Adapter != nil {
+				fmt.Fprintln(cmd.ErrOrStderr(), "scanparse: adapter packs are trusted code; scanparse does not sandbox them")
+			}
+			return writeScannerRecord(cmd.OutOrStdout(), p)
+		},
+	}
+	cmd.Flags().StringVar(&trust, "trust", "", "Record trust: local, community or verified (default unknown)")
+	cmd.Flags().BoolVar(&enable, "enable", false, "Enable detection after an explicit trust decision")
+	return cmd
+}
+
+func scannersRemoveCommand() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "remove <id>",
+		Short: "Remove one local scanner install",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return cli.Usagef("scanners remove: name one scanner id")
+			}
+			if pack.IsBuiltinID(args[0]) {
+				return cli.Usagef("scanners remove: %s is a built-in scanner", args[0])
+			}
+			dir, err := pack.StateDir()
+			if err != nil {
+				return cli.Exit(cli.ExitProblems, fmt.Errorf("scanners remove: %w", err))
+			}
+			if err := pack.Remove(dir, args[0]); err != nil {
+				if err == pack.ErrBuiltin {
+					return cli.Usagef("scanners remove: %v", err)
+				}
+				writePackProblems(cmd, pack.Problems{{Rule: "pack.metadata", Path: args[0], Message: err.Error()}})
+				return cli.ErrProblems
+			}
+			return nil
+		},
+	}
+	return cmd
+}
+
+// describePack resolves an id or an existing file.
+func describePack(arg string) (*pack.Pack, error) {
+	if info, err := os.Stat(arg); err == nil && info.Mode().IsRegular() {
+		return pack.Load(arg)
+	}
+	if p, ok := builtinPack(arg); ok {
+		return p, nil
+	}
+	dir, err := pack.StateDir()
+	if err != nil {
+		return nil, err
+	}
+	packs, _, err := pack.Installed(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range packs {
+		if p.ID == arg {
+			return p, nil
+		}
+	}
+	return nil, fmt.Errorf("unknown scanner %q", arg)
+}
+
+func builtinPack(id string) (*pack.Pack, bool) {
+	for _, s := range scanner.All() {
+		if string(s.Descriptor().Name) == id {
+			return pack.FromDescriptor(s.Descriptor()), true
+		}
+	}
+	return nil, false
+}
+
+func writeScannerRecord(w io.Writer, p *pack.Pack) error {
+	return ckrecord.Emit(w, pack.ScannerRecord(p))
+}
+
+func writeScannerTable(w io.Writer, p *pack.Pack) {
+	fmt.Fprintf(w, "%-10s %-9s %-5s %-9s %-7s %-9s %s\n",
+		p.ID, p.Version, p.Input, p.Trust, enabledWord(p.Enabled), p.Origin, strings.Join(p.SharedKinds(), ","))
+}
+
+func enabledWord(enabled bool) string {
+	if enabled {
+		return "yes"
+	}
+	return "no"
+}
+
+func problemsOf(err error) pack.Problems {
+	if problems, ok := err.(pack.Problems); ok {
+		return problems
+	}
+	return pack.Problems{{Rule: "pack.metadata", Message: err.Error()}}
+}
+
+// writePackProblems writes one problem record per finding and one stderr line.
+func writePackProblems(cmd *cobra.Command, problems pack.Problems) {
+	d := diag.New(cmd.ErrOrStderr())
+	for _, problem := range problems {
+		d.ErrorRule(diag.Path(problem.Path), problem.Rule, problem.Message)
+	}
+	for _, p := range d.Problems() {
+		_, _ = cmd.OutOrStdout().Write(record.AppendProblem(nil, p))
+		_, _ = cmd.OutOrStdout().Write([]byte{'\n'})
+	}
+}
