@@ -8,11 +8,7 @@ for a format that needs code.
 
 This page is the contract for scanparse v0.2.0. It records the scanner-pack
 schema version 1, the adapter protocol version 1, detection, trust and the
-`scanners` command group. Steps 08.2 to 08.5 implement it behind the existing
-commands; step 08.6 updates release notes and packaging only.
-
-The direction is approved in `solo-rebuild/decisions/DECISION-LOG.md` D-056.
-The step record is `solo-rebuild/decisions/08.1.md`.
+`scanners` command group.
 
 ## Built-ins and compatibility
 
@@ -739,12 +735,6 @@ trusted adapter, and keep consuming the same shared records.
   the external converter with a validated pack or adapter and keeps the shared
   records. A pack that wants lossless output is refused; that is a future
   decision.
-- Step 08.2 moved the closed table to a registry without changing built-in
-  output. 08.3 added data packs and `list|describe|validate|install`; 08.4 added
-  adapters and trust; 08.5 added `--scanner`, ambiguity tests, help, docs and the
-  end-to-end fixtures. 08.6 adds release notes and packaging only; no tag or
-  release happens in this plan.
-
 Upgrading an existing v0.1.0 install needs no state, config or record
 migration. `install.sh` replaces the binaries and the four starter extensions
 in place, and v0.1.0 kept no scanner state, so there is no registry or pack to
