@@ -30,6 +30,7 @@ func resultsCommand() *cobra.Command {
 	var raw bool
 	var plain bool
 	var minSeverity string
+	var scannerID string
 	cmd := &cobra.Command{
 		Use:         "results [<scan>...]",
 		Short:       "Emit one observation per Result or NSE script, or a lossless nessus-result with --raw",
@@ -44,7 +45,7 @@ func resultsCommand() *cobra.Command {
 				}
 				opts.MinSeverity = &sev
 			}
-			return runSources(cmd, args, "results", profileResults, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, p *pack.Pack, d *diag.Diag) error {
+			return runSources(cmd, args, "results", scannerID, profileResults, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, p *pack.Pack, d *diag.Diag) error {
 				if p != nil {
 					if raw {
 						d.Error(diag.Path(path), string(p.ID)+" has no lossless record kind; --raw is for Nessus scans")
@@ -87,19 +88,21 @@ func resultsCommand() *cobra.Command {
 	cmd.Flags().StringVar(&minSeverity, "min-severity", "",
 		"Drop Results below severity S while parsing: info, low, medium, high, critical (or 0-4)")
 	addPlainFlag(cmd, &plain)
+	cmd.Flags().StringVar(&scannerID, "scanner", "", "Read the input as scanner ID, skipping content detection")
 	return cmd
 }
 
 // hostsCommand is `scanparse hosts`: one nessus-host per ReportHost.
 func hostsCommand() *cobra.Command {
 	var plain bool
+	var scannerID string
 	cmd := &cobra.Command{
 		Use:         "hosts [<scan.nessus>...]",
 		Short:       "Emit one record per Host, with every HostProperties tag",
 		Example:     "scanparse hosts [--plain] <scan.nessus>... | -",
 		Annotations: losslessAnnotations("nessus-host"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "hosts", profileHosts, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, _ *pack.Pack, d *diag.Diag) error {
+			return runSources(cmd, args, "hosts", scannerID, profileHosts, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, _ *pack.Pack, d *diag.Diag) error {
 				if !desc.HasLossless("nessus-host") {
 					d.Error(diag.Path(path), string(desc.Name)+" has no nessus-host records; use `scanparse assets` for shared hosts")
 					return nil
@@ -110,18 +113,20 @@ func hostsCommand() *cobra.Command {
 		},
 	}
 	addPlainFlag(cmd, &plain)
+	cmd.Flags().StringVar(&scannerID, "scanner", "", "Read the input as scanner ID, skipping content detection")
 	return cmd
 }
 
 // scanCommand is `scanparse scan`: one nessus-scan summary per file.
 func scanCommand() *cobra.Command {
-	return &cobra.Command{
+	var scannerID string
+	cmd := &cobra.Command{
 		Use:         "scan [<scan.nessus>...]",
 		Short:       "Summarise each scan: names, server preferences, counts and scanner version",
 		Example:     "scanparse scan <scan.nessus>... | -",
 		Annotations: losslessAnnotations("nessus-scan"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "scan", profileScan, false, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, _ *pack.Pack, d *diag.Diag) error {
+			return runSources(cmd, args, "scan", scannerID, profileScan, false, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, _ *pack.Pack, d *diag.Diag) error {
 				if !desc.HasLossless("nessus-scan") {
 					d.Error(diag.Path(path), string(desc.Name)+" has no scan-summary record kind; read its hosts and services with `scanparse assets`")
 					return nil
@@ -131,12 +136,18 @@ func scanCommand() *cobra.Command {
 			})
 		},
 	}
+	cmd.Flags().StringVar(&scannerID, "scanner", "", "Read the input as scanner ID, skipping content detection")
+	return cmd
 }
 
 // runSources reads every named scan, or stdin when none is named. Problems
 // go to stderr as they happen and to stdout after every good record, as the
 // Rust version does.
-func runSources(cmd *cobra.Command, args []string, verb string, profile tableProfile, plain bool, each source) error {
+func runSources(cmd *cobra.Command, args []string, verb, scannerID string, profile tableProfile, plain bool, each source) error {
+	sel, err := chooseScanner(verb, scannerID)
+	if err != nil {
+		return err
+	}
 	names, err := input.Names(args, cli.IsTerminal(cmd.InOrStdin()))
 	if err != nil {
 		return cli.Usagef("%s: %v", verb, err)
@@ -149,7 +160,7 @@ func runSources(cmd *cobra.Command, args []string, verb string, profile tablePro
 	w := out.Writer()
 	var fatal error
 	for _, name := range names {
-		keep, err := eachScanInput(w, name, cmd.InOrStdin(), verb, each, d)
+		keep, err := eachScanInput(w, name, cmd.InOrStdin(), verb, sel, each, d)
 		if err != nil {
 			fatal = err
 			break
@@ -176,7 +187,7 @@ func adapterError(run pack.AdapterRun) error {
 
 // eachScanInput opens one input, refuses what a scan-only verb can't read,
 // and runs the verb on a scan. It returns false when the output closed.
-func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each source, d *diag.Diag) (bool, error) {
+func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, sel *chosenScanner, each source, d *diag.Diag) (bool, error) {
 	src, err := input.Open(name, stdin)
 	if err != nil {
 		d.Error(diag.Path(name), "can't read: "+readError(err))
@@ -188,6 +199,9 @@ func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each 
 	if err != nil {
 		d.Error(diag.Path(name), "can't read: "+readError(err))
 		return true, nil
+	}
+	if sel != nil {
+		return runSelected(w, name, br, format, verb, sel, each, d)
 	}
 	switch format.Kind {
 	case input.XML:
@@ -207,7 +221,7 @@ func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each 
 				}
 				return true, nil
 			}
-			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: scanparse reads Nessus and nmap scans; run scanparse scanners list or install a pack", format.Root))
+			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: no built-in or enabled scanner matched; available: %s; run scanparse scanners list or use --scanner <id>", format.Root, scannerCandidates()))
 			return true, nil
 		}
 		if err := each(w, name, br, s.Descriptor(), nil, d); err != nil {
@@ -232,7 +246,7 @@ func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each 
 			}
 			return true, nil
 		}
-		d.Error(diag.Path(name), fmt.Sprintf("this is a JSON Lines stream, not a .nessus scan: %s reads the scan itself", verb))
+		d.Error(diag.Path(name), fmt.Sprintf("this is a JSON Lines stream, not a .nessus scan: %s reads the scan itself; install an enabled pack or use --scanner <id>", verb))
 	case input.Empty:
 		d.Error(diag.Path(name), "not a Nessus scan: the input is empty")
 	case input.Other:
@@ -254,7 +268,32 @@ func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each 
 		if format.First == 'P' || format.First == 0x1f {
 			hint = " (compressed? pipe it through zcat or unzip -p)"
 		}
-		d.Error(diag.Path(name), "neither a .nessus scan nor JSON Lines"+hint)
+		d.Error(diag.Path(name), "neither a .nessus scan nor JSON Lines"+hint+"; run scanparse scanners list or use --scanner <id>")
+	}
+	return true, nil
+}
+
+// runSelected reads one input with --scanner. Detection is skipped: the
+// chosen parser owns the bytes. A record stream is refused because --scanner
+// applies only to a scan.
+func runSelected(w io.Writer, name string, br *bufio.Reader, format input.Format, verb string, sel *chosenScanner, each source, d *diag.Diag) (bool, error) {
+	if format.Kind == input.Empty {
+		d.Error(diag.Path(name), "the input is empty")
+		return true, nil
+	}
+	if format.Kind == input.JSONL {
+		if recordStream(br) {
+			return true, cli.Usagef("%s: --scanner does not apply to a JSON Lines record stream", verb)
+		}
+		if sel.Pack == nil || sel.Pack.Input != "jsonl" {
+			return true, cli.Usagef("%s: --scanner %s does not read a JSON Lines stream", verb, sel.Desc.Name)
+		}
+	}
+	if err := each(w, name, br, sel.Desc, sel.Pack, d); err != nil {
+		return false, err
+	}
+	if tw, ok := w.(*trackedWriter); ok {
+		return !tw.failed(), nil
 	}
 	return true, nil
 }

@@ -13,7 +13,7 @@
 
 </div>
 
-scanparse turns a Nessus `.nessus` export or an nmap XML export into one JSON record per line, for jq and other tools to chain on. The scanner is detected from the XML root. Nessus keeps the scan's own values without loss; nmap is mapped to the same shared `host`, `service`, `component` and `observation` kinds. scanparse doesn't correlate, tag or write findings: it is the converter in front of the tools that do.
+scanparse turns a Nessus `.nessus` export, an nmap XML export or an installed scanner pack into one JSON record per line, for jq and other tools to chain on. The scanner is detected from the content, or pinned with `--scanner <id>`. Nessus keeps the scan's own values without loss; nmap and third-party packs are mapped to the same shared `host`, `service`, `component` and `observation` kinds. scanparse doesn't correlate, tag or write findings: it is the converter in front of the tools that do.
 
 ![scanparse scan summarising a scan, then scanparse items listing its Nessus plugins from critical down, as tables](docs/demo/quick-start.gif)
 
@@ -25,7 +25,7 @@ scanparse turns a Nessus `.nessus` export or an nmap XML export into one JSON re
 - **Assets:** `assets` reads a Nessus scan's plugin output, or an nmap XML export, and emits shared `host`, `component` and `service` records, with a stable identity and order, for an inventory to import.
 - **Nmap:** `results` and `assets` read nmap XML; NSE scripts become observations and open tcp/udp ports become services. `hosts` and `scan` stay Nessus-only because their lossless kinds are Nessus's.
 - **Scan to scan:** `merge` de-duplicates scans of the same network, and `diff` marks each Result new, fixed, still present or on a Host that wasn't scanned.
-- **Extensible:** any `scanparse-<verb>` on `PATH` runs as `scanparse <verb>`. The starters (`services`, `filter`, `search`, `scope`) are bash and jq.
+- **Extensible:** declarative scanner packs and trusted executable adapters add formats beyond Nessus and nmap, all emitting the same shared records. Any `scanparse-<verb>` on `PATH` still runs as `scanparse <verb>`; the starters (`services`, `filter`, `search`, `scope`) are bash and jq.
 
 ## Install
 
@@ -95,18 +95,19 @@ scanparse <verb> [flags] [scan...]
 | `items` | scans or results | observations grouped by scanner and `check_id` (`nessus-item` with `--raw`) |
 | `merge` | scans or results | observations de-duplicated across scans, the later scan winning (`nessus-result` with `--raw`) |
 | `diff <old> <new>` | scans or results | each observation marked `new`, `present` (with what `changed`), `fixed` or `host-missing`; `--raw` marks lossless Results |
+| `scanners` | | `list`, `describe`, `validate`, `install`, `enable` and `remove` scanner packs |
 | `table` | records | the same records off a terminal, or tables on one |
 | `help [verb]` | | the built-ins and the extensions on `PATH` |
 | `version` | | scanparse's version and its record schema versions |
 
-Inputs are files, or stdin when none are named (`-` names it once). A scan and a JSON Lines stream are told apart by their first byte, and the scan's scanner by its XML root (`NessusClientData_v2` or `nmaprun`). `items`, `merge` and `diff` take either shape; a stream may mix `observation` and `nessus-result` records. `results` and `assets` read Nessus or nmap; `hosts` and `scan` read Nessus only. `--raw` is Nessus-only, because nmap has no lossless scanparse kind. There is no decompression: pipe it in.
+Inputs are files, or stdin when none are named (`-` names it once). A scan and a JSON Lines stream are told apart by their first byte. Built-in scans are detected by their XML root (`NessusClientData_v2` or `nmaprun`); enabled packs are detected from a magic prefix, XML root, JSON pointer or key, or CSV header. `--scanner <id>` skips detection and names a built-in or enabled pack, and is the escape when zero or several packs match. `items`, `merge` and `diff` take either shape; a stream may mix `observation` and `nessus-result` records. `results` and `assets` read Nessus, nmap or packs; `hosts` and `scan` read Nessus only. `--raw` is Nessus-only, because nmap and packs have no lossless scanparse kind. There is no decompression: pipe it in.
 
 ```sh
 zcat scan.nessus.gz | scanparse results
 unzip -p export.zip scan.nessus | scanparse scan
 ```
 
-**Flags.** `--raw` reads and writes the lossless Nessus kinds instead of observations; it is refused on nmap scans. `--output` adds each Result's `plugin_output`, or an observation's or NSE script's `evidence`. `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. nmap scripts carry no severity, so `--min-severity low` and above drops every nmap observation. `assets --packages` adds each Nessus host's distribution packages as software components; nmap has none. `--plain` prints each record's main target, a host or `host:port`, and sends problems to stderr only; it is for another tool, never for a pipe between these tools. `results`, `hosts`, `assets`, `items`, `merge` and `diff` take it (`items` only in shared mode). `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
+**Flags.** `--scanner <id>` forces a built-in or enabled pack and skips detection; an unknown, disabled or untrusted id is a usage error. `--raw` reads and writes the lossless Nessus kinds instead of observations; it is refused on nmap and pack scans. `--output` adds each Result's `plugin_output`, or an observation's or NSE script's `evidence`. `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. nmap scripts carry no severity, so `--min-severity low` and above drops every nmap observation. `assets --packages` adds each Nessus host's distribution packages as software components; nmap has none. `--plain` prints each record's main target, a host or `host:port`, and sends problems to stderr only; it is for another tool, never for a pipe between these tools. `results`, `hosts`, `assets`, `items`, `merge` and `diff` take it (`items` only in shared mode). `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
 
 **Exit codes.** 0 when all went well; 1 when the input had problems, reported on stderr with file and line while scanparse carries on with the next record or file; 2 for usage errors. Input errors also appear as error-level `problem` records after the good records. `diff` exits 0 whatever changed: test its output with `jq -e`.
 
@@ -131,7 +132,19 @@ scanparse results --output scan.xml | scanparse items
 
 One registry of scanner implementations is the only routing table. Each scanner carries its XML roots, whether `results`/`items`/`merge`/`diff` and `assets` read it, its lossless kinds, the shared kinds it emits, whether `assets --packages` applies, and whether its observations carry a downstream matching key. The source and stream commands look a scanner up from the registry, and their `--describe` answers take the real input, `reads` and `emits` from that contract. The registry is built at startup from the embedded Nessus and nmap packs, in a fixed order. An XML root that is neither Nessus nor nmap gets one clear error.
 
-Steps 08.3 to 08.5 extend this contract without changing the built-ins. Nessus and nmap stay built in; declarative scanner packs and trusted executable adapters add other formats, all emitting the shared records. The scanner-pack schema version 1, adapter protocol version 1, detection order, trust tiers and `scanners` commands are specified in [docs/scanners.md](docs/scanners.md). Step 08.2 moved the built-ins into the registry without changing their output; until the remaining steps land, Nessus and nmap are still the only implemented scanners.
+Steps 08.2 to 08.5 extended this contract without changing the built-ins. Nessus and nmap stay built in; declarative scanner packs and trusted executable adapters add other formats, all emitting the shared records. Detection never silently picks: zero matches is an input error and several matches list every candidate and require `--scanner`. The scanner-pack schema version 1, adapter protocol version 1, detection order, trust tiers, `scanners` commands and migration notes are specified in [docs/scanners.md](docs/scanners.md).
+
+```sh
+scanparse scanners list
+scanparse scanners validate ./acme/pack.yaml
+scanparse scanners install ./acme/pack.yaml --trust local --enable
+scanparse results --scanner acme acme-export.xml
+scanparse scanners remove acme
+```
+
+Installed packs start `unknown` and disabled. `--trust` and `--enable` are two
+explicit local decisions. An adapter pack runs a trusted program on `PATH`; it
+is bounded in time, output and environment but is not sandboxed.
 
 ### Comparing scans
 
