@@ -5,67 +5,52 @@
 **Read Nessus and nmap scans and emit what is in them as JSON Lines records.**
 
 [![CI](https://github.com/astr4liteEx/scanparse/actions/workflows/ci.yml/badge.svg)](https://github.com/astr4liteEx/scanparse/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Go 1.27+](https://img.shields.io/badge/go-1.27%2B-00ADD8.svg)
-![Linux amd64 | arm64](https://img.shields.io/badge/platform-linux%20amd64%20%7C%20arm64-lightgrey.svg)
+![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8?logo=go&logoColor=white)
+![Linux amd64/arm64](https://img.shields.io/badge/platform-linux%20amd64%20%7C%20arm64-lightgrey)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-[Features](#features) • [Install](#install) • [Quick start](#quick-start) • [Commands](#commands) • [Records](#records) • [Extensions](#extensions) • [Recipes](#recipes) • [Development](#development)
+[Overview](#overview) • [Install](#install) • [Quick start](#quick-start) • [Commands](#commands) • [Records](#records) • [Extensions](#extensions) • [Settings](#settings) • [Exit codes](#exit-codes) • [Recipes](#recipes) • [Development](#development) • [License](#license)
 
 </div>
 
+## Overview
+
 scanparse turns a Nessus `.nessus` export, an nmap XML export or an installed scanner pack into one JSON record per line, for jq and other tools to chain on. The scanner is detected from the content, or pinned with `--scanner <id>`. Nessus keeps the scan's own values without loss; nmap and third-party packs are mapped to the same shared `host`, `service`, `component` and `observation` kinds. scanparse doesn't correlate, tag or write findings: it is the converter in front of the tools that do.
-
-![scanparse scan summarising a scan, then scanparse items listing its Nessus plugins from critical down, as tables](docs/demo/quick-start.gif)
-
-## Features
 
 - **Streaming:** a 400 MB scan converts in seconds at flat memory. The Policy section, often most of the file, is skipped without being read into memory, and an opt-out `plugin_output` is consumed without building its text.
 - **Shared by default:** `results` emits scanner-neutral `observation` records for the rest of the chain. `--raw` keeps the lossless `nessus-result` stream, where every ReportItem element stays in `elements` and plugin output is opt-in with `--output`.
-- **Chainable:** JSON Lines, `--describe` for every verb, and exit codes that tell problems from usage errors. It doubles as an [report](https://github.com/astr4liteEx/report) plugin.
+- **Chainable:** JSON Lines, `--describe` for every verb, and exit codes that tell problems from usage errors. It doubles as a [report](https://github.com/astr4liteEx/report) plugin.
 - **Assets:** `assets` reads a Nessus scan's plugin output, or an nmap XML export, and emits shared `host`, `component` and `service` records, with a stable identity and order, for an inventory to import.
-- **Nmap:** `results` and `assets` read nmap XML; NSE scripts become observations and open tcp/udp ports become services. `hosts` and `scan` stay Nessus-only because their lossless kinds are Nessus's.
 - **Scan to scan:** `merge` de-duplicates scans of the same network, and `diff` marks each Result new, fixed, still present or on a Host that wasn't scanned.
 - **Extensible:** declarative scanner packs and trusted executable adapters add formats beyond Nessus and nmap, all emitting the same shared records. Any `scanparse-<verb>` on `PATH` still runs as `scanparse <verb>`; the starters (`services`, `filter`, `search`, `scope`) are bash and jq.
 
 ## Install
 
-scanparse runs on Linux (amd64 and arm64). The binary is static and needs nothing else.
-
-> [!NOTE]
-> The starter extensions need bash and [jq](https://jqlang.org) 1.7 or newer. Without jq, the built-in commands still work.
-
-### From a local archive
-
-Build the archive with `scripts/release.sh --snapshot` (or copy one for your
-machine) and `SHA256SUMS`, then check, unpack and install:
+This release is `v0.2.0`. **From a release archive:** download `scanparse_0.2.0_linux_amd64.tar.gz` (or `scanparse_0.2.0_linux_arm64.tar.gz`) and `SHA256SUMS`, check the checksum, extract the archive and run its installer:
 
 ```sh
-sha256sum -c --ignore-missing SHA256SUMS
-tar -xzf scanparse_0.1.0_linux_amd64.tar.gz
-sh scanparse_0.1.0_linux_amd64/install.sh --bin-dir "$HOME/.local/bin"
+sha256sum --check --ignore-missing SHA256SUMS
+tar xzf scanparse_0.2.0_linux_amd64.tar.gz
+sh scanparse_0.2.0_linux_amd64/install.sh --bin-dir "$HOME/.local/bin"
 ```
 
-`install.sh` copies `bin/*`; `--bin-dir DIR` installs straight into `DIR`,
-`--prefix DIR` installs into `DIR/bin` (the default is `~/.local/bin`), and
-`--report` also links `report-nessus`. Run it with `sh` or `bash`. `schema/`
-holds the record schemas and `docs/scanners.md` the scanner-pack and adapter
-contract, both for reference.
+`install.sh` copies `bin/*`; `--bin-dir DIR` installs straight into `DIR`, `--prefix DIR` installs into `DIR/bin` (the default is `~/.local/bin`), and `--report` also links `report-nessus`. Run it with `sh` or `bash`. `schema/` holds the record schemas and `docs/scanners.md` the scanner-pack and adapter contract, both for reference.
 
-### From a checkout
-
-This project is checkout-only for now: there is no published module or
-`go install` path. Build the binary from a clone with Go 1.27 or newer; the
-starter extensions are in [`extensions/`](extensions) and need `scanparse.jq`
-beside them:
+**From a checkout** (Go 1.27 or newer): build the binary from a clone; the starter extensions are in [`extensions/`](extensions) and need `scanparse.jq` beside them:
 
 ```sh
 go build -o ./bin/scanparse ./cmd/scanparse
 ```
 
-For a local release archive without tagging or publishing, run
-`scripts/release.sh --snapshot`. It builds the same Linux archives as a tagged
-release, with reproducible bytes, `SHA256SUMS` and an `install.sh` that installs
-into a temporary prefix.
+For a local release archive, run `scripts/release.sh --snapshot`. It builds the same Linux archives as a tagged release, with reproducible bytes, `SHA256SUMS` and an `install.sh` that installs into a temporary prefix.
+
+Part of the [suite](https://github.com/astr4liteEx/suite); once the first release is published, install it with `suite install scanparse`.
+
+> [!NOTE]
+> The starter extensions need bash and [jq](https://jqlang.org) 1.7 or newer. Without jq, the built-in commands still work.
+
+> [!IMPORTANT]
+> scanparse is developed and tested on Linux, and releases are Linux only.
 
 ## Quick start
 
@@ -75,11 +60,9 @@ scanparse items --min-severity medium scan.nessus    # medium and above, one row
 scanparse results scan.nessus | jq -c 'select(.severity == "critical")' | scanparse items
 ```
 
-Each command writes JSON Lines to a pipe or file. On a terminal it draws
-tables from the same lines instead; `--json` asks for records anyway.
-`--plain` leaves the record world for another tool: one target per line,
-such as `192.0.2.10:443`, with problems on stderr only. `scanparse table` draws
-records piped to it, and passes them on unchanged off a terminal.
+![scanparse scan summarising a scan, then scanparse items listing its Nessus plugins from critical down, as tables](docs/demo/quick-start.gif)
+
+Each command writes JSON Lines to a pipe or file. On a terminal it draws tables from the same lines instead; `--json` asks for records anyway. `--plain` leaves the record world for another tool: one target per line, such as `192.0.2.10:443`, with problems on stderr only. `scanparse table` draws records piped to it, and passes them on unchanged off a terminal.
 
 > [!TIP]
 > Most of a big scan is informational Results. `--min-severity low` drops them while reading, before anything else sees them.
@@ -113,8 +96,6 @@ unzip -p export.zip scan.nessus | scanparse scan
 
 **Flags.** `--scanner <id>` forces a built-in or enabled pack and skips detection; an unknown, disabled or untrusted id is a usage error. `--raw` reads and writes the lossless Nessus kinds instead of observations; it is refused on nmap and pack scans. `--output` adds each Result's `plugin_output`, or an observation's or NSE script's `evidence`. `--min-severity` drops lower Results while reading; it takes `info`, `low`, `medium`, `high` or `critical`, or Nessus's numbers 0 to 4. nmap scripts carry no severity, so `--min-severity low` and above drops every nmap observation. `assets --packages` adds each Nessus host's distribution packages as software components; nmap has none. `--plain` prints each record's main target, a host or `host:port`, and sends problems to stderr only; it is for another tool, never for a pipe between these tools. `results`, `hosts`, `assets`, `items`, `merge` and `diff` take it (`items` only in shared mode). `--json` prints JSON Lines on a terminal. Every verb takes `--help` and `--describe`.
 
-**Exit codes.** 0 when all went well; 1 when the input had problems, reported on stderr with file and line while scanparse carries on with the next record or file; 2 for usage errors. Input errors also appear as error-level `problem` records after the good records. `diff` exits 0 whatever changed: test its output with `jq -e`.
-
 ### Nmap
 
 `results` and `assets` also read nmap's XML export, detected by its `nmaprun` root. Their shared output is the same shape a Nessus scan produces:
@@ -136,7 +117,7 @@ scanparse results --output scan.xml | scanparse items
 
 One registry of scanner implementations is the only routing table. Each scanner carries its XML roots, whether `results`/`items`/`merge`/`diff` and `assets` read it, its lossless kinds, the shared kinds it emits, whether `assets --packages` applies, and whether its observations carry a downstream matching key. The source and stream commands look a scanner up from the registry, and their `--describe` answers take the real input, `reads` and `emits` from that contract. The registry is built at startup from the embedded Nessus and nmap packs, in a fixed order. An XML root that is neither Nessus nor nmap gets one clear error.
 
-Steps 08.2 to 08.5 extended this contract without changing the built-ins. Nessus and nmap stay built in; declarative scanner packs and trusted executable adapters add other formats, all emitting the shared records. Detection never silently picks: zero matches is an input error and several matches list every candidate and require `--scanner`. The scanner-pack schema version 1, adapter protocol version 1, detection order, trust tiers, `scanners` commands and migration notes are specified in [docs/scanners.md](docs/scanners.md).
+Nessus and nmap stay built in; declarative scanner packs and trusted executable adapters add other formats, all emitting the shared records. Detection never silently picks: zero matches is an input error and several matches list every candidate and require `--scanner`. The scanner-pack schema version 1, adapter protocol version 1, detection order, trust tiers, `scanners` commands and migration notes are specified in [docs/scanners.md](docs/scanners.md).
 
 ```sh
 scanparse scanners list
@@ -220,6 +201,28 @@ problem does not itself change an extension's exit code.
 
 ![scanparse services listing each Host's open ports, scanparse filter picking two CVEs into scanparse items, and a unique CVE list from jq](docs/demo/extensions.gif)
 
+## Settings
+
+scanparse reads no settings file. Behaviour comes from the command flags, the
+scanner registry and two environment variables: `XDG_STATE_HOME` moves the
+registry (the default is `~/.local/state/scanparse/scanners/`), and
+`SCANPARSE_BIN` names the binary for an extension. Install and trust decisions
+are stored per pack with `scanparse scanners`:
+
+```sh
+scanparse scanners install ./acme/pack.yaml --trust local --enable
+scanparse scanners list
+```
+
+## Exit codes
+
+- `0`: every input was read and every record written.
+- `1`: an input had problems. They are reported on stderr with file and line, and scanparse carries on with the next record or file. Input errors also appear as error-level `problem` records after the good records.
+- `2`: usage error.
+- `3`: scanparse could not do the work, such as a scanner registry or write failure.
+
+`diff` exits 0 whatever changed: test its output with `jq -e`.
+
 ## Recipes
 
 Web services for [nuclei](https://github.com/projectdiscovery/nuclei):
@@ -269,3 +272,7 @@ The demo GIFs are recorded with [VHS](https://github.com/charmbracelet/vhs) agai
 ```sh
 docs/demo/setup.sh && vhs docs/demo/quick-start.tape    # or extensions.tape, diff.tape
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
