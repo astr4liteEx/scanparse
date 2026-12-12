@@ -100,6 +100,17 @@ func Installed(dir string) ([]*Pack, []Problem, error) {
 			problems = append(problems, Problem{Rule: "pack.metadata", Path: packPath, Message: fmt.Sprintf("%s changed since install (hash %s, expected %s)", rec.ID, p.ContentHash, rec.ContentHash)})
 			continue
 		}
+		switch {
+		case rec.Trust == TrustBuiltin:
+			problems = append(problems, Problem{Rule: "pack.trust", Path: packPath, Message: fmt.Sprintf("%s is a local install with built-in trust", rec.ID)})
+			continue
+		case rec.Trust != "" && rec.Trust != TrustUnknown && rec.Trust != TrustLocal && rec.Trust != TrustCommunity && rec.Trust != TrustVerified:
+			problems = append(problems, Problem{Rule: "pack.trust", Path: packPath, Message: fmt.Sprintf("%s has unknown trust tier %q", rec.ID, rec.Trust)})
+			continue
+		case rec.Enabled && rec.Trust == TrustUnknown:
+			problems = append(problems, Problem{Rule: "pack.trust", Path: packPath, Message: fmt.Sprintf("%s is enabled without a trust decision", rec.ID)})
+			continue
+		}
 		p.Trust = rec.Trust
 		p.Enabled = rec.Enabled
 		p.Origin = "local"
@@ -233,6 +244,53 @@ func Install(dir, file, trust string, enable bool) (IndexRecord, error) {
 		return IndexRecord{}, err
 	}
 	return rec, nil
+}
+
+// ErrTrustRequired says an enable needs an explicit non-unknown trust tier.
+var ErrTrustRequired = errors.New("enabling a scanner requires --trust local, community or verified")
+
+// Enable records a local trust decision and enables one installed pack. The
+// trust tier is chosen locally; it is never read from the pack file.
+func Enable(dir, id, trust string) (IndexRecord, error) {
+	if IsBuiltinID(id) {
+		return IndexRecord{}, ErrBuiltin
+	}
+	switch trust {
+	case "", TrustLocal, TrustCommunity, TrustVerified:
+	default:
+		return IndexRecord{}, fmt.Errorf("trust %q is not local, community or verified", trust)
+	}
+	lock, err := os.OpenFile(filepath.Join(dir, "index.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return IndexRecord{}, err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return IndexRecord{}, err
+	}
+	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	index, err := readIndex(dir)
+	if err != nil {
+		return IndexRecord{}, err
+	}
+	for i := range index.Packs {
+		rec := &index.Packs[i]
+		if rec.ID != id {
+			continue
+		}
+		if trust != "" {
+			rec.Trust = trust
+		}
+		if rec.Trust == "" || rec.Trust == TrustUnknown {
+			return IndexRecord{}, ErrTrustRequired
+		}
+		rec.Enabled = true
+		if err := writeIndex(dir, index); err != nil {
+			return IndexRecord{}, err
+		}
+		return *rec, nil
+	}
+	return IndexRecord{}, fmt.Errorf("no installed scanner %q", id)
 }
 
 // Remove deletes one local install and its files. Built-ins are refused.

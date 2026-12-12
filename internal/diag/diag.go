@@ -75,13 +75,18 @@ func (d *Diag) Warning(loc Loc, msg string) { d.emit(loc, "warning: ", msg) }
 // WarningProblem reports a warning and queues its problem record, without
 // changing the exit code.
 func (d *Diag) WarningProblem(loc Loc, msg string) {
-	d.Warning(loc, msg)
+	d.WarningProblemRule(loc, "", msg)
+}
+
+// WarningProblemRule is WarningProblem with an explicit problem rule.
+func (d *Diag) WarningProblemRule(loc Loc, rule, msg string) {
+	d.emit(loc, "warning: ", msg)
 	msg = strings.ReplaceAll(msg, "\n", " ")
 	path := "."
 	if loc.Path != nil {
 		path = *loc.Path
 	}
-	p := Problem{Path: path, Level: "warning", Message: msg}
+	p := Problem{Path: path, Rule: rule, Level: "warning", Message: msg}
 	if loc.Line != nil {
 		line := *loc.Line
 		p.Line = &line
@@ -92,6 +97,10 @@ func (d *Diag) WarningProblem(loc Loc, msg string) {
 	}
 	d.problems = append(d.problems, p)
 }
+
+// MarkFailed makes the command exit 1 without adding a problem record of its
+// own. It is used when a child process reported input problems by exit code.
+func (d *Diag) MarkFailed() { d.failed = true }
 
 // Failed reports whether any error has been reported.
 func (d *Diag) Failed() bool { return d.failed }

@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"io"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -22,12 +23,32 @@ var version = "0.1.0"
 // its exit code.
 func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	t := newTool()
+	if scannersInvocation(args) {
+		// `scanners` is an administrative group, not a verb-extension
+		// dispatcher. Disable discovery so an adapter executable on PATH is
+		// not described (and therefore executed) by list, install or remove.
+		t.Path = "/__scanparse_no_extensions__"
+	}
 	if hasJSON(args) {
 		// --json was given before the extension name, so its arguments no
 		// longer carry it; do not draw its records as tables.
 		t.RunExtension = passthroughExtension
 	}
 	return cli.Run(ctx, t, args, stdin, stdout, stderr)
+}
+
+// scannersInvocation reports whether the first command is `scanners`.
+func scannersInvocation(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			return false
+		}
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+		return arg == "scanners"
+	}
+	return false
 }
 
 // hasJSON reports whether --json was given before --.
