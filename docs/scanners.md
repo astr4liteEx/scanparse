@@ -8,8 +8,8 @@ for a format that needs code.
 
 This page is the contract for scanparse v0.2.0. It records the scanner-pack
 schema version 1, the adapter protocol version 1, detection, trust and the
-`scanners` command group. It adds no parser code; steps 08.2 to 08.6 implement
-it behind the existing commands.
+`scanners` command group. Steps 08.2 to 08.5 implement it behind the existing
+commands; step 08.6 updates release notes and packaging only.
 
 The direction is approved in `solo-rebuild/decisions/DECISION-LOG.md` D-056.
 The step record is `solo-rebuild/decisions/08.1.md`.
@@ -599,6 +599,7 @@ scanparse scanners list [--enabled] [--json]
 scanparse scanners describe <id|file> [--run] [--json]
 scanparse scanners validate <file>... [--run]
 scanparse scanners install <file> [--trust local|community|verified] [--enable]
+scanparse scanners enable <id> [--trust local|community|verified]
 scanparse scanners remove <id>
 scanparse <verb> --scanner <id> ...
 ```
@@ -622,9 +623,14 @@ scanparse <verb> --scanner <id> ...
 - `install <file>` validates, copies the pack and fixtures into the registry,
   and records it disabled by default. It warns, once per install, that an
   adapter pack is trusted code. It does not run the adapter.
+- `enable <id>` records a local trust decision (`local`, `community` or
+  `verified`) and enables the pack. Enabling without a trust tier, or with
+  `builtin`/`unknown`, is a usage error (2). Built-ins are always enabled.
 - `remove <id>` removes a local install and its fixtures. Built-ins are refused
   (usage error 2); an unknown id is an input problem (1). No records are
   stored by scanparse, so there is nothing else to orphan.
+- `scanners --help` lists the group and every subcommand. Each subcommand has
+  its own example; `scanparse <verb> --help` documents `--scanner`.
 
 `scanparse-scanner` is schema version 1:
 
@@ -637,6 +643,38 @@ scanparse <verb> --scanner <id> ...
 the handshake failed. `lossless` is included when non-empty. Unknown members
 are preserved by readers. The `version` record advertises
 `scanparse-scanner: 1` once the commands ship.
+
+### Examples
+
+```sh
+# Built-ins need no setup; name the scanner only to pin it.
+scanparse results scan.nessus
+scanparse assets --scanner nmap scan.xml
+
+# Install a data pack disabled and unknown, then make both decisions.
+scanparse scanners list
+scanparse scanners validate ./acme/pack.yaml
+scanparse scanners install ./acme/pack.yaml --trust local --enable
+scanparse scanners enable acme --trust local
+
+# Detection is content-based. If two packs match, the error lists every
+# candidate and refuses to pick one.
+scanparse results acme-export.xml
+scanparse results --scanner acme acme-export.xml
+
+# An executable adapter is trusted code. No administrative command runs it;
+# --run is the explicit consent for describe and fixture replay.
+scanparse scanners describe acme-adapter
+scanparse scanners describe acme-adapter --run
+scanparse scanners validate ./acme-adapter/pack.yaml --run
+scanparse results --scanner acme-adapter export.bin
+```
+
+> [!WARNING]
+> An adapter pack executes the program named in its `adapter.command` with
+> your permissions. scanparse bounds time, output and environment and kills the
+> process group, but it does not sandbox the adapter. Install, enable and run
+> only code you trust.
 
 ### Exit codes and problems
 
@@ -684,16 +722,19 @@ when the format knows them.
 - **`scanparse-scanner`:** schema version 1; additive members only. It is
   administrative metadata, not a scan record.
 
-Migration is intentionally small because the closed parser had no pack
-registry:
+Migration from the old closed parser is intentionally small because it had no
+pack registry: replace an external converter with a validated data pack or a
+trusted adapter, and keep consuming the same shared records.
 
 - Existing Nessus/nmap commands, flags, records and exit codes are unchanged.
   `--raw`, `hosts`, `scan` and `assets --packages` keep their current meaning.
 - An unknown XML root still exits 1; its message gains the `scanners list` and
   `--scanner` hints.
 - Existing `scanparse-<verb>` extensions are unchanged and remain separate from
-  scanner adapters. An adapter is referenced by a pack and is not discovered as
-  a verb.
+  scanner adapters. The recommended `scanparse-adapter-<id>` name also matches
+  the `scanparse-<verb>` discovery prefix, so `scanners` and the scan-reading
+  verbs suppress extension discovery: an adapter cannot run as a command there
+  or shadow `--scanner`. `help` and other verbs still list it as an extension.
 - There is no migration of a third-party parser into a pack: a user replaces
   the external converter with a validated pack or adapter and keeps the shared
   records. A pack that wants lossless output is refused; that is a future

@@ -120,6 +120,22 @@ func Installed(dir string) ([]*Pack, []Problem, error) {
 	return packs, problems, nil
 }
 
+// InstalledRecord returns one install record by id, even when its pack file
+// failed to load or its trust/enable state is invalid. The second result is
+// false when there is no record for the id.
+func InstalledRecord(dir, id string) (IndexRecord, bool, error) {
+	index, err := readIndex(dir)
+	if err != nil {
+		return IndexRecord{}, false, err
+	}
+	for _, rec := range index.Packs {
+		if rec.ID == id {
+			return rec, true, nil
+		}
+	}
+	return IndexRecord{}, false, nil
+}
+
 // Enabled returns the enabled installed packs, sorted by id.
 func Enabled(dir string) ([]*Pack, error) {
 	packs, problems, err := Installed(dir)

@@ -23,9 +23,26 @@ import (
 func scannersCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "scanners",
-		Short: "List, describe, validate and install scanner packs",
+		Short: "List, describe, validate, install, enable and remove scanner packs",
+		Long: "Manage the scanner packs scanparse can read. Nessus and nmap are built in\n" +
+			"and always enabled; everything else is a local install.\n\n" +
+			"Detection order is built-in roots, then a magic prefix, an XML root, JSON\n" +
+			"pointers, JSON keys and a CSV header. One match wins; zero or several\n" +
+			"matches are refused, and `scanparse <verb> --scanner <id>` is the explicit\n" +
+			"escape. Installed packs are unknown and disabled until both `--trust` and\n" +
+			"`--enable` record a local decision.\n\n" +
+			"Adapter packs execute a trusted program on PATH. scanparse bounds its time,\n" +
+			"output and environment but does not sandbox it: only install, enable or run\n" +
+			"an adapter you trust.",
+		Example: "  scanparse scanners list --enabled\n" +
+			"  scanparse scanners describe acme\n" +
+			"  scanparse scanners validate ./acme/pack.yaml\n" +
+			"  scanparse scanners install ./acme/pack.yaml --trust local --enable\n" +
+			"  scanparse scanners enable acme --trust local\n" +
+			"  scanparse scanners remove acme\n" +
+			"  scanparse results --scanner acme scan.xml",
 		RunE: func(*cobra.Command, []string) error {
-			return cli.Usagef("scanners: name list, describe, validate, install or remove")
+			return cli.Usagef("scanners: name list, describe, validate, install, enable or remove")
 		},
 	}
 	cmd.AddCommand(scannersListCommand(), scannersDescribeCommand(), scannersValidateCommand(), scannersInstallCommand(), scannersEnableCommand(), scannersRemoveCommand())
@@ -35,8 +52,9 @@ func scannersCommand() *cobra.Command {
 func scannersListCommand() *cobra.Command {
 	var enabledOnly bool
 	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "List built-in and installed scanner packs",
+		Use:     "list",
+		Short:   "List built-in and installed scanner packs",
+		Example: "  scanparse scanners list\n  scanparse scanners list --enabled --json",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			packs := pack.Builtins()
 			dir, err := pack.StateDir()
@@ -78,8 +96,9 @@ func scannersListCommand() *cobra.Command {
 func scannersDescribeCommand() *cobra.Command {
 	var run bool
 	cmd := &cobra.Command{
-		Use:   "describe <id|file>",
-		Short: "Describe one built-in, installed or file scanner pack",
+		Use:     "describe <id|file>",
+		Short:   "Describe one built-in, installed or file scanner pack",
+		Example: "  scanparse scanners describe acme\n  scanparse scanners describe ./acme/pack.yaml\n  scanparse scanners describe acme --run",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return cli.Usagef("scanners describe: name one id or file")
@@ -117,8 +136,9 @@ func scannersDescribeCommand() *cobra.Command {
 func scannersValidateCommand() *cobra.Command {
 	var run bool
 	cmd := &cobra.Command{
-		Use:   "validate <file>...",
-		Short: "Validate scanner pack files and replay data fixtures",
+		Use:     "validate <file>...",
+		Short:   "Validate scanner pack files and replay data fixtures",
+		Example: "  scanparse scanners validate ./acme/pack.yaml\n  scanparse scanners validate ./acme/pack.yaml --run",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
 				return cli.Usagef("scanners validate: name at least one pack file")
@@ -152,8 +172,9 @@ func scannersInstallCommand() *cobra.Command {
 	var trust string
 	var enable bool
 	cmd := &cobra.Command{
-		Use:   "install <file>",
-		Short: "Install a scanner pack locally, unknown and disabled by default",
+		Use:     "install <file>",
+		Short:   "Install a scanner pack locally, unknown and disabled by default",
+		Example: "  scanparse scanners install ./acme/pack.yaml\n  scanparse scanners install ./acme/pack.yaml --trust local --enable",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return cli.Usagef("scanners install: name one pack file")
@@ -196,8 +217,9 @@ func scannersInstallCommand() *cobra.Command {
 func scannersEnableCommand() *cobra.Command {
 	var trust string
 	cmd := &cobra.Command{
-		Use:   "enable <id>",
-		Short: "Record a local trust decision and enable one installed scanner",
+		Use:     "enable <id>",
+		Short:   "Record a local trust decision and enable one installed scanner",
+		Example: "  scanparse scanners enable acme --trust local",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return cli.Usagef("scanners enable: name one scanner id")
@@ -241,8 +263,9 @@ func scannersEnableCommand() *cobra.Command {
 
 func scannersRemoveCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "remove <id>",
-		Short: "Remove one local scanner install",
+		Use:     "remove <id>",
+		Short:   "Remove one local scanner install",
+		Example: "  scanparse scanners remove acme",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return cli.Usagef("scanners remove: name one scanner id")

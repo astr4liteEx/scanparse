@@ -23,10 +23,13 @@ var version = "0.1.0"
 // its exit code.
 func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	t := newTool()
-	if scannersInvocation(args) {
-		// `scanners` is an administrative group, not a verb-extension
-		// dispatcher. Disable discovery so an adapter executable on PATH is
-		// not described (and therefore executed) by list, install or remove.
+	if extensionFreeInvocation(args) {
+		// `scanners` and the scan-reading verbs are not verb-extension
+		// dispatchers. Disable discovery so a recommended
+		// `scanparse-adapter-<id>` executable on PATH is not described (and
+		// therefore executed) by an administrative command or shadow a
+		// `--scanner` selection. Top-level verbs and `help` still discover
+		// the existing `scanparse-<verb>` namespace.
 		t.Path = "/__scanparse_no_extensions__"
 	}
 	if hasJSON(args) {
@@ -37,8 +40,9 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	return cli.Run(ctx, t, args, stdin, stdout, stderr)
 }
 
-// scannersInvocation reports whether the first command is `scanners`.
-func scannersInvocation(args []string) bool {
+// extensionFreeInvocation reports whether the first command reads scans or
+// administers scanners. Those commands do not dispatch to a verb extension.
+func extensionFreeInvocation(args []string) bool {
 	for _, arg := range args {
 		if arg == "--" {
 			return false
@@ -46,7 +50,11 @@ func scannersInvocation(args []string) bool {
 		if strings.HasPrefix(arg, "-") {
 			continue
 		}
-		return arg == "scanners"
+		switch arg {
+		case "scanners", "results", "assets", "hosts", "scan", "items", "merge", "diff":
+			return true
+		}
+		return false
 	}
 	return false
 }

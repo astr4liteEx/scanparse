@@ -458,7 +458,7 @@ func Read(name string, src *bufio.Reader, format input.Format, opts Options, d *
 	case input.XML:
 		s, ok := scanner.Lookup(format.Scanner)
 		if !ok {
-			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: scanparse reads Nessus and nmap scans", format.Root))
+			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: no built-in or enabled scanner matched; run scanparse scanners list or use --scanner <id>", format.Root))
 			return false
 		}
 		desc := s.Descriptor()
