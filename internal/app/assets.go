@@ -29,27 +29,39 @@ func assetsCommand() *cobra.Command {
 		Example:     "scanparse assets [--packages] [--plain] <scan>... | -",
 		Annotations: assetAnnotations(),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, p *pack.Pack, d *diag.Diag) {
+			return runSources(cmd, args, "assets", profileAssets, plain, func(w io.Writer, path string, src io.Reader, desc scanner.Descriptor, p *pack.Pack, d *diag.Diag) error {
 				if p != nil {
+					if p.Adapter != nil {
+						if !p.Capabilities.Assets {
+							d.Error(diag.Path(path), string(p.ID)+" has no asset adapter")
+							return nil
+						}
+						if packages && !p.Capabilities.Packages {
+							d.Warning(diag.Path(path), string(p.ID)+" has no package lists; --packages has no effect")
+						}
+						run := p.RunAdapter(w, path, src, map[string]bool{"host": true, "component": true, "service": true}, d, cmd.ErrOrStderr())
+						return adapterError(run)
+					}
 					p.EmitAssets(w, path, src, packages, d)
-					return
+					return nil
 				}
 				if !desc.Assets {
 					d.Error(diag.Path(path), "assets does not read "+string(desc.Name)+" scans")
-					return
+					return nil
 				}
 				if desc.Name == scanner.Nmap {
 					if packages {
 						d.Warning(diag.Path(path), "nmap has no package lists; --packages has no effect")
 					}
 					writeNmapAssets(w, path, src, d)
-					return
+					return nil
 				}
 				if !desc.HasLossless("nessus-result") {
 					d.Error(diag.Path(path), string(desc.Name)+" has no asset mapper")
-					return
+					return nil
 				}
 				writeAssets(w, path, src, packages, d)
+				return nil
 			})
 		},
 	}

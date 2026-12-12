@@ -35,13 +35,14 @@ type Pack struct {
 	Fixtures      []Fixture    `json:"fixtures"`
 	Lossless      []string     `json:"lossless,omitempty"`
 
-	Canonical   []byte `json:"-"`
-	ContentHash string `json:"-"`
-	Source      string `json:"-"`
-	Dir         string `json:"-"`
-	Trust       string `json:"-"`
-	Enabled     bool   `json:"-"`
-	Origin      string `json:"-"`
+	Canonical     []byte `json:"-"`
+	ContentHash   string `json:"-"`
+	Source        string `json:"-"`
+	Dir           string `json:"-"`
+	Trust         string `json:"-"`
+	Enabled       bool   `json:"-"`
+	Origin        string `json:"-"`
+	AdapterStatus string `json:"-"`
 
 	builtinKinds []string
 }
@@ -421,8 +422,8 @@ func (p *Pack) validateAdapter(add func(string, string, ...any)) {
 	} else if strings.ContainsAny(a.Command, `/\`) || a.Command == "." || a.Command == ".." {
 		add("pack.mapping", "adapter.command %q must be a program name, not a path", a.Command)
 	}
-	if a.Protocol != "scanparse-adapter/1" {
-		add("pack.mapping", "adapter.protocol %q is not scanparse-adapter/1", a.Protocol)
+	if a.Protocol != AdapterProtocol {
+		add("pack.mapping", "adapter.protocol %q is not %s", a.Protocol, AdapterProtocol)
 	}
 	if a.TimeoutMS == 0 {
 		a.TimeoutMS = 60000
@@ -529,6 +530,9 @@ func checkBundlePath(rel string) error {
 func (p *Pack) SharedKinds() []string {
 	if p.builtinKinds != nil {
 		return append([]string{}, p.builtinKinds...)
+	}
+	if p.Adapter != nil {
+		return p.sortedAdapterKinds()
 	}
 	var kinds []string
 	add := func(k string) {

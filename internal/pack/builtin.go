@@ -100,10 +100,14 @@ func ScannerRecord(p *Pack) map[string]any {
 		rec["shared_kinds"] = p.builtinKinds
 	}
 	if p.Adapter != nil {
+		status := p.AdapterStatus
+		if status == "" {
+			status = "not-run"
+		}
 		rec["adapter"] = map[string]any{
 			"command":  p.Adapter.Command,
 			"protocol": p.Adapter.Protocol,
-			"status":   "not-run",
+			"status":   status,
 		}
 	}
 	if len(p.Lossless) > 0 {

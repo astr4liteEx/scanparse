@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -27,7 +28,7 @@ func scannersCommand() *cobra.Command {
 			return cli.Usagef("scanners: name list, describe, validate, install or remove")
 		},
 	}
-	cmd.AddCommand(scannersListCommand(), scannersDescribeCommand(), scannersValidateCommand(), scannersInstallCommand(), scannersRemoveCommand())
+	cmd.AddCommand(scannersListCommand(), scannersDescribeCommand(), scannersValidateCommand(), scannersInstallCommand(), scannersEnableCommand(), scannersRemoveCommand())
 	return cmd
 }
 
@@ -91,11 +92,20 @@ func scannersDescribeCommand() *cobra.Command {
 				}
 				return cli.Exit(cli.ExitProblems, fmt.Errorf("scanners describe: %w", err))
 			}
-			if run && p.Adapter != nil {
-				fmt.Fprintln(cmd.ErrOrStderr(), "scanparse: adapter execution is not available yet; describe is structural only")
-			}
 			if run && p.Adapter == nil {
 				return cli.Usagef("scanners describe: --run is only for adapter packs")
+			}
+			if run && p.Adapter != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "scanparse: %s: adapter %s is trusted code; scanparse does not sandbox it\n", p.ID, p.Adapter.Command)
+				if _, err := p.DescribeAdapter(); err != nil {
+					p.AdapterStatus = err.Error()
+					if writeErr := writeScannerRecord(cmd.OutOrStdout(), p); writeErr != nil {
+						return cli.Exit(cli.ExitProblems, writeErr)
+					}
+					writePackProblems(cmd, pack.Problems{{Rule: "adapter.describe", Path: p.Source, Message: err.Error()}})
+					return cli.Exit(cli.ExitUnavailable, nil)
+				}
+				p.AdapterStatus = "ok"
 			}
 			return writeScannerRecord(cmd.OutOrStdout(), p)
 		},
@@ -121,7 +131,9 @@ func scannersValidateCommand() *cobra.Command {
 					continue
 				}
 				if run && p.Adapter != nil {
-					fmt.Fprintf(cmd.ErrOrStderr(), "scanparse: %s: adapter execution is not available yet; checked structure only\n", name)
+					fmt.Fprintf(cmd.ErrOrStderr(), "scanparse: %s: adapter %s is trusted code; scanparse does not sandbox it\n", p.ID, p.Adapter.Command)
+					problems = append(problems, pack.ReplayAdapter(p, true)...)
+					continue
 				}
 				problems = append(problems, pack.Replay(p)...)
 			}
@@ -178,6 +190,52 @@ func scannersInstallCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&trust, "trust", "", "Record trust: local, community or verified (default unknown)")
 	cmd.Flags().BoolVar(&enable, "enable", false, "Enable detection after an explicit trust decision")
+	return cmd
+}
+
+func scannersEnableCommand() *cobra.Command {
+	var trust string
+	cmd := &cobra.Command{
+		Use:   "enable <id>",
+		Short: "Record a local trust decision and enable one installed scanner",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return cli.Usagef("scanners enable: name one scanner id")
+			}
+			id := args[0]
+			if pack.IsBuiltinID(id) {
+				return cli.Usagef("scanners enable: %s is a built-in scanner and is always enabled", id)
+			}
+			switch trust {
+			case "", pack.TrustLocal, pack.TrustCommunity, pack.TrustVerified:
+			case pack.TrustBuiltin:
+				return cli.Usagef("scanners enable: --trust built-in is reserved for embedded packs")
+			case pack.TrustUnknown:
+				return cli.Usagef("scanners enable: --trust unknown cannot enable a scanner")
+			default:
+				return cli.Usagef("scanners enable: --trust must be local, community or verified")
+			}
+			dir, err := pack.StateDir()
+			if err != nil {
+				return cli.Exit(cli.ExitProblems, fmt.Errorf("scanners enable: %w", err))
+			}
+			rec, err := pack.Enable(dir, id, trust)
+			if err != nil {
+				if errors.Is(err, pack.ErrTrustRequired) {
+					return cli.Usagef("scanners enable: %v", err)
+				}
+				writePackProblems(cmd, pack.Problems{{Rule: "pack.trust", Path: id, Message: err.Error()}})
+				return cli.ErrProblems
+			}
+			p, err := pack.Load(filepath.Join(dir, rec.ID, "pack.yaml"))
+			if err != nil {
+				return cli.Exit(cli.ExitProblems, err)
+			}
+			p.Trust, p.Enabled, p.Origin = rec.Trust, rec.Enabled, "local"
+			return writeScannerRecord(cmd.OutOrStdout(), p)
+		},
+	}
+	cmd.Flags().StringVar(&trust, "trust", "", "Record trust: local, community or verified (default: keep the current tier)")
 	return cmd
 }
 
@@ -247,8 +305,12 @@ func writeScannerRecord(w io.Writer, p *pack.Pack) error {
 }
 
 func writeScannerTable(w io.Writer, p *pack.Pack) {
-	fmt.Fprintf(w, "%-10s %-9s %-5s %-9s %-7s %-9s %s\n",
-		p.ID, p.Version, p.Input, p.Trust, enabledWord(p.Enabled), p.Origin, strings.Join(p.SharedKinds(), ","))
+	protocol := "-"
+	if p.Adapter != nil {
+		protocol = p.Adapter.Protocol
+	}
+	fmt.Fprintf(w, "%-10s %-9s %-5s %-9s %-7s %-9s %-20s %s\n",
+		p.ID, p.Version, p.Input, p.Trust, enabledWord(p.Enabled), p.Origin, protocol, strings.Join(p.SharedKinds(), ","))
 }
 
 func enabledWord(enabled bool) string {
