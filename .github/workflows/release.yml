@@ -11,13 +11,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: astr4liteEx/chainkit
+          ref: main
+          path: .chainkit-workflow-checkout
+      - run: |
+          mv .chainkit-workflow-checkout "$RUNNER_TEMP/chainkit"
+          ln -sfn "$RUNNER_TEMP/chainkit" ../chainkit
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: '1.27.5'
       # checkout turns the pushed tag into a lightweight one; fetch the
       # annotated tag so its message can become the release notes.
       - run: git fetch --force origin "+${GITHUB_REF}:${GITHUB_REF}"
       - run: scripts/release.sh
+        env:
+          CHAINKIT_DIR: ${{ runner.temp }}/chainkit
       # The notes are the tag's body; --notes-from-tag would add its subject line,
       # which repeats the release title.
       - run: |
