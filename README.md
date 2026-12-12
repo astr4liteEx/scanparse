@@ -42,10 +42,14 @@ machine) and `SHA256SUMS`, then check, unpack and install:
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS
 tar -xzf scanparse_0.1.0_linux_amd64.tar.gz
-sh scanparse_0.1.0_linux_amd64/install.sh    # into ~/.local/bin; --prefix DIR, --report for report-nessus
+sh scanparse_0.1.0_linux_amd64/install.sh --bin-dir "$HOME/.local/bin"
 ```
 
-`install.sh` only copies `bin/*`, so `cp scanparse_0.1.0_linux_amd64/bin/* ~/.local/bin/` does the same. `schema/` holds the record schemas, for reference.
+`install.sh` copies `bin/*`; `--bin-dir DIR` installs straight into `DIR`,
+`--prefix DIR` installs into `DIR/bin` (the default is `~/.local/bin`), and
+`--report` also links `report-nessus`. Run it with `sh` or `bash`. `schema/`
+holds the record schemas and `docs/scanners.md` the scanner-pack and adapter
+contract, both for reference.
 
 ### From a checkout
 
@@ -145,6 +149,13 @@ scanparse scanners remove acme
 Installed packs start `unknown` and disabled. `--trust` and `--enable` are two
 explicit local decisions. An adapter pack runs a trusted program on `PATH`; it
 is bounded in time, output and environment but is not sandboxed.
+
+**Upgrading from v0.1.0.** There is nothing to migrate: v0.1.0 kept no scanner
+state, and `install.sh` replaces the binaries and starter extensions in place.
+The first `scanners install` creates
+`${XDG_STATE_HOME:-$HOME/.local/state}/scanparse/scanners/`. Existing commands,
+records and exit codes are unchanged; `--raw`, `hosts`, `scan` and
+`assets --packages` keep their v0.1.0 Nessus-only, lossless meaning.
 
 ### Comparing scans
 

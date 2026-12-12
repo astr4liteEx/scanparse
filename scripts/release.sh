@@ -2,7 +2,8 @@
 # Build the local release archives for HEAD:
 # <output>/scanparse_<version>_linux_<arch>.tar.gz and SHA256SUMS. Each archive
 # unpacks to one folder: bin/ (scanparse and the starter extensions, scanparse.jq
-# inlined and the version stamped), schema/, install.sh (not executable, so gah
+# inlined and the version stamped), schema/, docs/scanners.md (the scanner-pack
+# and adapter contract README links to), install.sh (not executable, so gah
 # doesn't install it), README.md and LICENSE.
 #
 # --snapshot builds without a tag and stamps the version "snapshot". Without it
@@ -57,7 +58,7 @@ trap 'rm -rf "$work"' EXIT
 for arch in amd64 arm64; do
 	name=scanparse_${version}_linux_${arch}
 	dir="$work/$name"
-	mkdir -p "$dir/bin" "$dir/schema"
+	mkdir -p "$dir/bin" "$dir/schema" "$dir/docs"
 	GOMAXPROCS=1 GOFLAGS=-p=1 CGO_ENABLED=0 GOOS=linux GOARCH=$arch \
 		go build -trimpath -buildvcs=false \
 		-ldflags="-s -w -buildid= -X github.com/astr4liteEx/scanparse/internal/app.version=$version" \
@@ -67,6 +68,7 @@ for arch in amd64 arm64; do
 		chmod 755 "$dir/bin/$(basename "$ext")"
 	done
 	install -m 644 schema/*.schema.json "$dir/schema/"
+	install -m 644 docs/scanners.md "$dir/docs/"
 	install -m 644 install.sh README.md LICENSE "$dir/"
 	tar -C "$work" --sort=name --mtime="@$epoch" --owner=0 --group=0 \
 		--numeric-owner --format=gnu -cf - "$name" | gzip -n -9 >"$work/$name.tar.gz"

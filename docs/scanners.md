@@ -739,15 +739,24 @@ trusted adapter, and keep consuming the same shared records.
   the external converter with a validated pack or adapter and keeps the shared
   records. A pack that wants lossless output is refused; that is a future
   decision.
-- Step 08.2 moves the closed table to a registry without changing built-in
-  output. 08.3 adds data packs and `list|describe|validate|install`; 08.4 adds
-  adapters and trust; 08.5 adds `--scanner`, ambiguity tests, help, docs and the
-  end-to-end fixtures. 08.6 updates release notes and packaging only; no tag or
+- Step 08.2 moved the closed table to a registry without changing built-in
+  output. 08.3 added data packs and `list|describe|validate|install`; 08.4 added
+  adapters and trust; 08.5 added `--scanner`, ambiguity tests, help, docs and the
+  end-to-end fixtures. 08.6 adds release notes and packaging only; no tag or
   release happens in this plan.
+
+Upgrading an existing v0.1.0 install needs no state, config or record
+migration. `install.sh` replaces the binaries and the four starter extensions
+in place, and v0.1.0 kept no scanner state, so there is no registry or pack to
+carry over. The first `scanners install` creates
+`${XDG_STATE_HOME:-$HOME/.local/state}/scanparse/scanners/`. Nessus and nmap
+output, `--raw`, `hosts`, `scan` and `assets --packages` stay as they were in
+v0.1.0; ndjson consumers see the same record kinds and exit codes. The release
+archive now also carries this page as `docs/scanners.md`.
 
 ## Tests and fixtures
 
-The later steps must add, and this contract expects:
+The check covers:
 
 - **Pack validation:** valid XML, JSON, JSONL, CSV and adapter packs; missing or
   unknown metadata; reserved ids and roots; bad version, detection, mapping
@@ -775,11 +784,17 @@ The later steps must add, and this contract expects:
 - **Compatibility:** every existing scanparse test and golden record, the
   chainkit conformance runner and the local packaging check pass unchanged;
   Nessus `--raw`/`hosts`/`scan` and nmap output are byte-identical.
-- **Fixtures:** invented packs under `testdata/scanners/` (for example Acme
-  XML, Orbit JSON, Grid CSV, Pulse JSONL) and a fake adapter under
-  `testdata/scanners/adapters/`. All names, addresses and products are
-  invented and use documentation addresses and `example.test`. No real scan is
+- **Fixtures:** the hand-written Acme XML proof pack and its golden records
+  under `testdata/scanners/acme/`, replayed by `scanners validate` and
+  `TestProofPackMatchesGolden`. Adapter tests write their fake
+  `scanparse-adapter-acme` script in a temporary directory, so no executable
+  fixture is committed. XML, JSON, JSONL and CSV mappings use invented
+  documents in the test files. All names, addresses and products are invented
+  and use documentation addresses and `example.test`. No real scan is
   committed or quoted.
 
-The check remains `scripts/check.sh`; the plan step 08.1 only adds this
-contract, so the check must pass without code changes.
+The check is `scripts/check.sh`: gofmt, vet, the Go tests, the chainkit
+conformance runner and `scripts/test-packaging.sh`, which builds both snapshot
+archives twice, verifies `SHA256SUMS` and the layout, installs with `--prefix`
+and `--bin-dir`, and reads the Nessus, nmap and Acme fixtures with the
+installed binary.
