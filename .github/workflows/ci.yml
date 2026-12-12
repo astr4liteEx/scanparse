@@ -9,9 +9,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: astr4liteEx/chainkit
+          ref: main
+          path: .chainkit-workflow-checkout
+      - run: |
+          mv .chainkit-workflow-checkout "$RUNNER_TEMP/chainkit"
+          ln -sfn "$RUNNER_TEMP/chainkit" ../chainkit
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: '1.27.5'
       # The starter extension tests need jq 1.7 or later; ubuntu-latest has it.
       - run: jq --version
       - run: scripts/check.sh
+        env:
+          CHAINKIT_CONFORMANCE: ${{ runner.temp }}/chainkit/conformance/conformance.py
