@@ -93,10 +93,10 @@ func resultsAnnotations() map[string]string {
 // losslessAnnotations are the metadata for a source command that reads and
 // emits one scanner's lossless kind.
 func losslessAnnotations(kind string) map[string]string {
-	var owners []scanner.Descriptor
-	for _, d := range scanner.All() {
-		if d.HasLossless(kind) {
-			owners = append(owners, d)
+	var owners []scanner.Scanner
+	for _, s := range scanner.All() {
+		if s.Descriptor().HasLossless(kind) {
+			owners = append(owners, s)
 		}
 	}
 	return map[string]string{

@@ -16,7 +16,7 @@ func TestSniffScannerFromRoot(t *testing.T) {
 		in      string
 		kind    Kind
 		root    string
-		scanner scanner.Scanner
+		scanner scanner.Name
 	}{
 		{"nessus", `<?xml version="1.0"?><NessusClientData_v2></NessusClientData_v2>`, XML, "NessusClientData_v2", scanner.Nessus},
 		{"nessus v1", `<NessusClientData></NessusClientData>`, XML, "NessusClientData", scanner.Nessus},
