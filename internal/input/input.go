@@ -64,7 +64,7 @@ type Format struct {
 	Kind    Kind
 	First   byte
 	Root    string
-	Scanner scanner.Scanner
+	Scanner scanner.Name
 }
 
 // Sniff looks at the first non-whitespace byte, consuming a UTF-8 BOM and
@@ -108,11 +108,11 @@ func Sniff(r *bufio.Reader) (Format, error) {
 			if err != nil {
 				return Format{}, err
 			}
-			desc, ok := scanner.ByRoot(root)
+			s, ok := scanner.ByRoot(root)
 			if !ok {
 				return Format{Kind: XML, Root: root}, nil
 			}
-			return Format{Kind: XML, Root: root, Scanner: desc.Name}, nil
+			return Format{Kind: XML, Root: root, Scanner: s.Descriptor().Name}, nil
 		case '{':
 			return Format{Kind: JSONL}, nil
 		default:

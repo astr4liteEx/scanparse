@@ -55,8 +55,8 @@ func assetsCommand() *cobra.Command {
 
 func assetAnnotations() map[string]string {
 	var emits []string
-	for _, desc := range scanner.AssetScanners() {
-		for _, kind := range desc.SharedKinds {
+	for _, s := range scanner.AssetScanners() {
+		for _, kind := range s.Descriptor().SharedKinds {
 			if !slices.Contains(emits, kind) {
 				emits = append(emits, kind)
 			}

@@ -153,12 +153,12 @@ func eachScanInput(w io.Writer, name string, stdin io.Reader, verb string, each 
 	}
 	switch format.Kind {
 	case input.XML:
-		desc, ok := scanner.Lookup(format.Scanner)
+		s, ok := scanner.Lookup(format.Scanner)
 		if !ok {
 			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: scanparse reads Nessus and nmap scans", format.Root))
 			return true
 		}
-		each(w, name, br, desc, d)
+		each(w, name, br, s.Descriptor(), d)
 		if tw, ok := w.(*trackedWriter); ok {
 			return !tw.failed()
 		}

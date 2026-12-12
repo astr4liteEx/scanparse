@@ -129,9 +129,9 @@ scanparse results --output scan.xml | scanparse items
 
 ### Scanner contract
 
-One internal descriptor per scanner is the only routing table: its XML roots, whether `results`/`items`/`merge`/`diff` and `assets` read it, its lossless kinds, the shared kinds it emits, whether `assets --packages` applies, and whether its observations carry a downstream matching key. The source and stream commands look a scanner up from that descriptor, and their `--describe` answers take the real input, `reads` and `emits` from it. The current set is closed: a new scanner is a parser package plus a descriptor, not a new branch in every command. An XML root that is neither Nessus nor nmap gets one clear error.
+One registry of scanner implementations is the only routing table. Each scanner carries its XML roots, whether `results`/`items`/`merge`/`diff` and `assets` read it, its lossless kinds, the shared kinds it emits, whether `assets --packages` applies, and whether its observations carry a downstream matching key. The source and stream commands look a scanner up from the registry, and their `--describe` answers take the real input, `reads` and `emits` from that contract. The registry is built at startup from the embedded Nessus and nmap packs, in a fixed order. An XML root that is neither Nessus nor nmap gets one clear error.
 
-Steps 08.2 to 08.5 extend this contract without changing the built-ins. Nessus and nmap stay built in; declarative scanner packs and trusted executable adapters add other formats, all emitting the shared records. The scanner-pack schema version 1, adapter protocol version 1, detection order, trust tiers and `scanners` commands are specified in [docs/scanners.md](docs/scanners.md). Until those steps land, the closed scanner set above is still the implemented one.
+Steps 08.3 to 08.5 extend this contract without changing the built-ins. Nessus and nmap stay built in; declarative scanner packs and trusted executable adapters add other formats, all emitting the shared records. The scanner-pack schema version 1, adapter protocol version 1, detection order, trust tiers and `scanners` commands are specified in [docs/scanners.md](docs/scanners.md). Step 08.2 moved the built-ins into the registry without changing their output; until the remaining steps land, Nessus and nmap are still the only implemented scanners.
 
 ### Comparing scans
 

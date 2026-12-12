@@ -456,11 +456,12 @@ type Options struct {
 func Read(name string, src *bufio.Reader, format input.Format, opts Options, d *diag.Diag, on func(Event) bool) bool {
 	switch format.Kind {
 	case input.XML:
-		desc, ok := scanner.Lookup(format.Scanner)
+		s, ok := scanner.Lookup(format.Scanner)
 		if !ok {
 			d.Error(diag.Path(name), fmt.Sprintf("unknown XML root %q: scanparse reads Nessus and nmap scans", format.Root))
 			return false
 		}
+		desc := s.Descriptor()
 		if !desc.Stream {
 			d.Error(diag.Path(name), string(desc.Name)+" scans are not read by this command")
 			return false
