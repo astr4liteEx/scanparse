@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: astr4liteEx/chainkit
-          ref: ee93b66bb20851f1f373552652b8ee8674af7839
+          ref: 134e899dc61fdc34d49e99a90cd77c6a80f42a4a
           path: .chainkit-workflow-checkout
       - run: |
           mv .chainkit-workflow-checkout "$RUNNER_TEMP/chainkit"
