@@ -5,7 +5,7 @@ module github.com/astr4liteEx/scanparse
 go 1.27.0
 
 require (
-	github.com/astr4liteEx/chainkit v0.0.0
+	github.com/astr4liteEx/chainkit v0.1.0
 	github.com/spf13/cobra v1.10.2
 	gopkg.in/yaml.v3 v3.0.1
 )
