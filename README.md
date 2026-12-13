@@ -44,7 +44,7 @@ go build -o ./bin/scanparse ./cmd/scanparse
 
 For a local release archive, run `scripts/release.sh --snapshot`. It builds the same Linux archives as a tagged release, with reproducible bytes, `SHA256SUMS` and an `install.sh` that installs into a temporary prefix.
 
-Part of the [suite](https://github.com/astr4liteEx/suite); once the first release is published, install it with `suite install scanparse`.
+Part of the [suite](https://github.com/astr4liteEx/suite); install it with `suite install scanparse`.
 
 > [!NOTE]
 > The starter extensions need bash and [jq](https://jqlang.org) 1.7 or newer. Without jq, the built-in commands still work.
