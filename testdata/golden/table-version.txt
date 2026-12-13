@@ -1,1 +1,1 @@
-scanparse 0.1.0
+scanparse 0.2.0

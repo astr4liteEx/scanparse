@@ -16,8 +16,8 @@ import (
 )
 
 // version is the release version; the release script stamps it from the tag
-// and a checkout build keeps 0.1.0.
-var version = "0.1.0"
+// and a checkout build keeps 0.2.0.
+var version = "0.2.0"
 
 // Run executes scanparse with the arguments after the program name and returns
 // its exit code.
